@@ -4,10 +4,14 @@ Every Source implements the `Source` protocol. To add one, write a module here a
 an instance in `ALL_SOURCES`; nothing else in the tool needs to change.
 """
 
-from typing import Protocol
+from typing import TYPE_CHECKING, Protocol
 
 from ski_line_scraper.cache import SourceCache
+from ski_line_scraper.http import FetchPolicy
 from ski_line_scraper.model import Shape
+
+if TYPE_CHECKING:
+    from ski_line_scraper.fetch import FetchSession
 
 
 class Source(Protocol):
@@ -19,6 +23,20 @@ class Source(Protocol):
     @property
     def title(self) -> str:
         """Human name: the CalTopo folder title and the report label."""
+        ...
+
+    @property
+    def policy(self) -> FetchPolicy:
+        """Minimum gap between requests and denylisted URLs, enforced by the HTTP client."""
+        ...
+
+    def fetch(self, session: "FetchSession") -> None:
+        """Download this Source's raw data through `session`.
+
+        Use `session.index(url, key)` for listings (re-downloaded every run) and
+        `session.item(url, key)` for individual Routes or pages (downloaded once). Both
+        return the body, so a Source can discover items from what it has fetched.
+        """
         ...
 
     def parse(self, cache: SourceCache) -> list[Shape]:

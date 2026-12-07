@@ -15,8 +15,11 @@ from shapely.geometry import LineString, Point, Polygon
 from shapely.geometry.base import BaseGeometry
 
 from ski_line_scraper.cache import SourceCache
+from ski_line_scraper.fetch import FetchSession
+from ski_line_scraper.http import FetchPolicy
 from ski_line_scraper.model import Kind, Shape
 
+INDEX_URL = "https://www.backcountryrecon.com/maps/Index.kml"
 INDEX_KEY = "Index.kml"
 
 _NS = {"k": "http://www.opengis.net/kml/2.2"}
@@ -40,6 +43,11 @@ _KIND_BY_COLOUR = {
 class BackcountryRecon:
     name = "backcountry-recon"
     title = "Backcountry Recon"
+    # robots.txt is empty; stay modest anyway (bot-blocking plugins).
+    policy = FetchPolicy(min_gap=5.0)
+
+    def fetch(self, session: FetchSession) -> None:
+        session.index(INDEX_URL, INDEX_KEY)
 
     def parse(self, cache: SourceCache) -> list[Shape]:
         root = ET.fromstring(cache.read(INDEX_KEY))
