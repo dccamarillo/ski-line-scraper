@@ -1,0 +1,310 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<kml xmlns="http://www.opengis.net/kml/2.2" xmlns:gx="http://www.google.com/kml/ext/2.2" xmlns:kml="http://www.opengis.net/kml/2.2" xmlns:atom="http://www.w3.org/2005/Atom">
+<Document>
+	<name>Index.kml</name>
+	<open>1</open>
+	<StyleMap id="m_ylw-pushpin0010">
+		<Pair>
+			<key>normal</key>
+			<styleUrl>#s_ylw-pushpin014</styleUrl>
+		</Pair>
+		<Pair>
+			<key>highlight</key>
+			<styleUrl>#s_ylw-pushpin_hl013</styleUrl>
+		</Pair>
+	</StyleMap>
+	<Style id="s_ylw-pushpin014">
+		<IconStyle>
+			<scale>1.1</scale>
+			<Icon>
+				<href>http://maps.google.com/mapfiles/kml/pushpin/ylw-pushpin.png</href>
+			</Icon>
+			<hotSpot x="20" y="2" xunits="pixels" yunits="pixels"/>
+		</IconStyle>
+		<LineStyle>
+			<color>ff0055ff</color>
+		</LineStyle>
+		<PolyStyle>
+			<color>7fff0000</color>
+		</PolyStyle>
+	</Style>
+	<StyleMap id="msn_ylw-pushpin150">
+		<Pair>
+			<key>normal</key>
+			<styleUrl>#sn_ylw-pushpin150</styleUrl>
+		</Pair>
+		<Pair>
+			<key>highlight</key>
+			<styleUrl>#sh_ylw-pushpin150</styleUrl>
+		</Pair>
+	</StyleMap>
+	<Style id="sn_ylw-pushpin150">
+		<IconStyle>
+			<scale>1.1</scale>
+			<Icon>
+				<href>http://maps.google.com/mapfiles/kml/pushpin/ylw-pushpin.png</href>
+			</Icon>
+			<hotSpot x="20" y="2" xunits="pixels" yunits="pixels"/>
+		</IconStyle>
+		<LineStyle>
+			<color>ff0000ff</color>
+		</LineStyle>
+		<PolyStyle>
+			<color>330000ff</color>
+		</PolyStyle>
+	</Style>
+	<StyleMap id="msn_ylw-pushpin5100">
+		<Pair>
+			<key>normal</key>
+			<styleUrl>#sn_ylw-pushpin200</styleUrl>
+		</Pair>
+		<Pair>
+			<key>highlight</key>
+			<styleUrl>#sh_ylw-pushpin510</styleUrl>
+		</Pair>
+	</StyleMap>
+	<Style id="sn_ylw-pushpin200">
+		<IconStyle>
+			<scale>1.1</scale>
+			<Icon>
+				<href>http://maps.google.com/mapfiles/kml/pushpin/ylw-pushpin.png</href>
+			</Icon>
+			<hotSpot x="20" y="2" xunits="pixels" yunits="pixels"/>
+		</IconStyle>
+		<LineStyle>
+			<color>ff00ffff</color>
+		</LineStyle>
+		<PolyStyle>
+			<color>7f00ffff</color>
+		</PolyStyle>
+	</Style>
+	<StyleMap id="m_ylw-pushpin0001">
+		<Pair>
+			<key>normal</key>
+			<styleUrl>#s_ylw-pushpin00010</styleUrl>
+		</Pair>
+		<Pair>
+			<key>highlight</key>
+			<styleUrl>#s_ylw-pushpin_hl00001</styleUrl>
+		</Pair>
+	</StyleMap>
+	<Style id="s_ylw-pushpin00010">
+		<IconStyle>
+			<scale>1.1</scale>
+			<Icon>
+				<href>http://maps.google.com/mapfiles/kml/pushpin/ylw-pushpin.png</href>
+			</Icon>
+			<hotSpot x="20" y="2" xunits="pixels" yunits="pixels"/>
+		</IconStyle>
+		<LineStyle>
+			<color>ff00ffff</color>
+		</LineStyle>
+	</Style>
+	<StyleMap id="m_ylw-pushpin113">
+		<Pair>
+			<key>normal</key>
+			<styleUrl>#s_ylw-pushpin230</styleUrl>
+		</Pair>
+		<Pair>
+			<key>highlight</key>
+			<styleUrl>#s_ylw-pushpin_hl112</styleUrl>
+		</Pair>
+	</StyleMap>
+	<Style id="s_ylw-pushpin230">
+		<IconStyle>
+			<scale>1.1</scale>
+			<Icon>
+				<href>http://maps.google.com/mapfiles/kml/pushpin/ylw-pushpin.png</href>
+			</Icon>
+			<hotSpot x="20" y="2" xunits="pixels" yunits="pixels"/>
+		</IconStyle>
+	</Style>
+	<StyleMap id="m_ylw-pushpin203">
+		<Pair>
+			<key>normal</key>
+			<styleUrl>#s_ylw-pushpin10001</styleUrl>
+		</Pair>
+		<Pair>
+			<key>highlight</key>
+			<styleUrl>#s_ylw-pushpin_hl0004</styleUrl>
+		</Pair>
+	</StyleMap>
+	<Style id="s_ylw-pushpin10001">
+		<IconStyle>
+			<scale>1.1</scale>
+			<Icon>
+				<href>http://maps.google.com/mapfiles/kml/pushpin/ylw-pushpin.png</href>
+			</Icon>
+			<hotSpot x="20" y="2" xunits="pixels" yunits="pixels"/>
+		</IconStyle>
+	</Style>
+	<StyleMap id="m_ylw-pushpin111">
+		<Pair>
+			<key>normal</key>
+			<styleUrl>#s_ylw-pushpin002</styleUrl>
+		</Pair>
+		<Pair>
+			<key>highlight</key>
+			<styleUrl>#s_ylw-pushpin_hl000</styleUrl>
+		</Pair>
+	</StyleMap>
+	<Style id="s_ylw-pushpin002">
+		<IconStyle>
+			<scale>1.1</scale>
+			<Icon>
+				<href>http://maps.google.com/mapfiles/kml/pushpin/ylw-pushpin.png</href>
+			</Icon>
+			<hotSpot x="20" y="2" xunits="pixels" yunits="pixels"/>
+		</IconStyle>
+		<LineStyle>
+			<color>ff0055ff</color>
+		</LineStyle>
+		<PolyStyle>
+			<color>80ff0000</color>
+		</PolyStyle>
+	</Style>
+	<StyleMap id="m_ylw-pushpin1">
+		<Pair>
+			<key>normal</key>
+			<styleUrl>#s_ylw-pushpin4</styleUrl>
+		</Pair>
+		<Pair>
+			<key>highlight</key>
+			<styleUrl>#s_ylw-pushpin_hl01</styleUrl>
+		</Pair>
+	</StyleMap>
+	<Style id="s_ylw-pushpin4">
+		<IconStyle>
+			<scale>1.1</scale>
+			<Icon>
+				<href>http://maps.google.com/mapfiles/kml/pushpin/ylw-pushpin.png</href>
+			</Icon>
+			<hotSpot x="20" y="2" xunits="pixels" yunits="pixels"/>
+		</IconStyle>
+	</Style>
+	<Folder>
+		<name>Colorado</name>
+		<Placemark>
+			<name>Dogleg</name>
+			<description><![CDATA[This steep W-SW facing couloir can be accessed by climbing the chute or by hiking up the ridge from the road.  This is a frequent avalanche path.
+		
+		<a href="http://www.backcountryrecon.com/colorado/loveland-pass/dogleg/">-More Info-</a>]]></description>
+			<styleUrl>#m_ylw-pushpin0010</styleUrl>
+			<Polygon>
+				<tessellate>1</tessellate>
+				<outerBoundaryIs>
+					<LinearRing>
+						<coordinates>
+							-105.8530563609693,39.64140192577639,0 -105.8537562206681,39.64146722734363,0 -105.8544884104223,39.6414161618796,0 -105.8555052478898,39.64128295608758,0 -105.8565787742047,39.64120988961142,0 -105.8579644284966,39.64077646304382,0 -105.8592114872732,39.64032058415955,0 -105.8608272018463,39.63992266088975,0 -105.8616583587938,39.63970569090488,0 -105.861277311211,39.6392620202768,0 -105.8588783583982,39.64018961564646,0 -105.8576451718015,39.64063711862137,0 -105.8565813510398,39.64096724164644,0 -105.8554087575735,39.64102423507456,0 -105.8544579724981,39.64105941172533,0 -105.853050074734,39.64110177002519,0 -105.8530563609693,39.64140192577639,0 
+						</coordinates>
+					</LinearRing>
+				</outerBoundaryIs>
+			</Polygon>
+		</Placemark>
+		<Placemark>
+			<name>Cliff Band</name>
+			<description>These cliffs may be droppable at certain points near the sides but can be up to almost 100 feet tall.</description>
+			<styleUrl>#msn_ylw-pushpin150</styleUrl>
+			<Polygon>
+				<tessellate>1</tessellate>
+				<outerBoundaryIs>
+					<LinearRing>
+						<coordinates>
+							-105.8801796177054,39.65420107799367,0 -105.880541163959,39.65425154776519,0 -105.8805900208617,39.65375647319757,0 -105.8802221643155,39.65350539081838,0 -105.8800354029305,39.65361475759834,0 -105.8801796177054,39.65420107799367,0 
+						</coordinates>
+					</LinearRing>
+				</outerBoundaryIs>
+			</Polygon>
+		</Placemark>
+		<Placemark>
+			<name>Herman Gulch Shuttle Parking</name>
+			<description>Leave a shuttle car here and then head up to the top of Loveland Pass if you&apos;re planning to ski Mt. Sniktau Northeast Face.</description>
+			<styleUrl>#msn_ylw-pushpin5100</styleUrl>
+			<Polygon>
+				<tessellate>1</tessellate>
+				<outerBoundaryIs>
+					<LinearRing>
+						<coordinates>
+							-105.8531530410695,39.70231788922309,0 -105.8531132217221,39.70252111904115,0 -105.8555935841929,39.70243793039207,0 -105.8556392804467,39.70229357539018,0 -105.8531530410695,39.70231788922309,0 
+						</coordinates>
+					</LinearRing>
+				</outerBoundaryIs>
+			</Polygon>
+		</Placemark>
+		<Placemark>
+			<name>Bridge</name>
+			<styleUrl>#m_ylw-pushpin0001</styleUrl>
+			<LineString>
+				<tessellate>1</tessellate>
+				<coordinates>
+					-105.8606558006475,39.70072688682387,0 -105.8603244417607,39.70101324752774,0 
+				</coordinates>
+			</LineString>
+		</Placemark>
+		<Placemark>
+			<name>Benchmark</name>
+			<LookAt>
+				<longitude>-106.3007909931454</longitude>
+				<latitude>39.6013653777891</latitude>
+				<altitude>0</altitude>
+				<heading>-89.55375420601773</heading>
+				<tilt>44.99643185368538</tilt>
+				<range>599.1595484594778</range>
+				<gx:altitudeMode>relativeToSeaFloor</gx:altitudeMode>
+			</LookAt>
+			<styleUrl>#m_ylw-pushpin113</styleUrl>
+			<Point>
+				<gx:drawOrder>1</gx:drawOrder>
+				<coordinates>-106.3019194620844,39.60145379755148,0</coordinates>
+			</Point>
+		</Placemark>
+		<Placemark>
+			<name>N1</name>
+			<description><![CDATA[<a href="http://www.backcountryrecon.com/colorado/elk-mountains/aspen/maroon-bowl/">- More Info -</a>]]></description>
+			<styleUrl>#m_ylw-pushpin203</styleUrl>
+			<LineString>
+				<tessellate>1</tessellate>
+				<coordinates>
+					-106.8844757314643,39.1395703830041,0 -106.8843496806678,39.14069155901219,0 -106.8841828566704,39.14133396530611,0 
+				</coordinates>
+			</LineString>
+		</Placemark>
+	</Folder>
+	<Folder>
+		<name>Wyoming</name>
+		<Placemark>
+			<name>Avalanche Bowl</name>
+			<description><![CDATA[Avalanche Bowl, as its name implies, is a dangerous terrain trap that is prone to slides. It faces Northeast and can be reached just after you pass KB Ridge. Exit in a wide drainage to the Northeast and then skin back up to the parking lot or take the long runout exit to Old Pass Road.
+		<a href="http://www.backcountryrecon.com/wyoming/snake-river-range/teton-pass-south/avalanche-bowl/">- More Info -</a>]]></description>
+			<styleUrl>#m_ylw-pushpin111</styleUrl>
+			<Polygon>
+				<tessellate>1</tessellate>
+				<outerBoundaryIs>
+					<LinearRing>
+						<coordinates>
+							-110.9509708030217,43.4798411360515,0 -110.9503915579763,43.48126131302433,0 -110.9493763305984,43.48251863606016,0 -110.9485425015737,43.48353155989139,0 -110.947271631336,43.48413847774586,0 -110.9447329062392,43.4851342757849,0 -110.9445160262382,43.48572419877096,0 -110.9449094029878,43.4861506293428,0 -110.9474236066768,43.48497166611495,0 -110.9483141058625,43.48423591855461,0 -110.948823037875,43.4837229917962,0 -110.949556222885,43.4836490300959,0 -110.9506085906037,43.48356482140255,0 -110.9514514590433,43.48327658640682,0 -110.9535455418487,43.48251316615065,0 -110.9530158863491,43.48194787113724,0 -110.9525989394583,43.48176841099424,0 -110.9519894168488,43.4807142081016,0 -110.9514580950192,43.47989609753473,0 -110.9509708030217,43.4798411360515,0 
+						</coordinates>
+					</LinearRing>
+				</outerBoundaryIs>
+			</Polygon>
+		</Placemark>
+		<Placemark>
+			<name>Pt. 9152</name>
+			<LookAt>
+				<longitude>-111.0174957945135</longitude>
+				<latitude>43.48549860831558</latitude>
+				<altitude>0</altitude>
+				<heading>157.8569723948651</heading>
+				<tilt>55.16699701170949</tilt>
+				<range>106.6494006317037</range>
+				<gx:altitudeMode>relativeToSeaFloor</gx:altitudeMode>
+			</LookAt>
+			<styleUrl>#m_ylw-pushpin1</styleUrl>
+			<Point>
+				<gx:drawOrder>1</gx:drawOrder>
+				<coordinates>-111.017455990854,43.48571470044054,0</coordinates>
+			</Point>
+		</Placemark>
+	</Folder>
+</Document>
+</kml>
