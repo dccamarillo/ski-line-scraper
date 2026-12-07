@@ -6,10 +6,14 @@ from pathlib import Path
 from typing import Any
 
 import pytest
+from shapely.geometry import Point
 
 from ski_line_scraper.build import run_build
-from ski_line_scraper.cache import MissingCacheError
+from ski_line_scraper.cache import MissingCacheError, SourceCache
 from ski_line_scraper.config import load_config
+from ski_line_scraper.http import FetchPolicy
+from ski_line_scraper.model import Kind, ParseResult, Shape
+from ski_line_scraper.sources.backcountry_recon import BackcountryRecon
 from tests.support import FIXTURE_CACHE, write_test_config
 
 
@@ -23,6 +27,31 @@ def workdir(tmp_path: Path) -> Path:
 
 def build(workdir: Path) -> str:
     return run_build(load_config(workdir / "config.toml"))
+
+
+class StubSource:
+    """A Source whose parse returns fixed shapes and notes, ignoring the cache."""
+
+    name = "stub"
+    title = "Stub"
+    policy = FetchPolicy(min_gap=0.0)
+
+    def __init__(self, result: ParseResult) -> None:
+        self.result = result
+
+    def fetch(self, session: object) -> None:
+        pass
+
+    def parse(self, cache: SourceCache) -> ParseResult:
+        return self.result
+
+
+def landmark(title: str, description: str = "", url: str | None = None) -> Shape:
+    # Golden, Colorado.
+    geometry = Point(-105.22, 39.75)
+    return Shape(
+        Kind.LANDMARK, title, geometry, key=title.lower(), description=description, url=url
+    )
 
 
 def colorado_bcr(workdir: Path) -> dict[str, Any]:
@@ -127,3 +156,59 @@ def test_missing_cache_fails_with_a_message_to_run_fetch(workdir: Path) -> None:
     with pytest.raises(MissingCacheError, match=r"Run `ski-lines fetch` first"):
         build(workdir)
     assert not (workdir / "output").exists()
+
+
+def test_description_holds_the_source_text_then_the_page_url(workdir: Path) -> None:
+    stub = StubSource(
+        ParseResult(
+            shapes=[
+                landmark("Both", "Steep and rocky.", "https://stub.example/both"),
+                landmark("Text only", "Just text."),
+                landmark("Url only", url="https://stub.example/url"),
+                landmark("Neither"),
+            ]
+        )
+    )
+    run_build(load_config(workdir / "config.toml"), [stub])
+
+    path = workdir / "output" / "colorado" / "stub.geojson"
+    shapes = by_title(json.loads(path.read_text()))
+    descriptions = {title: f["properties"]["description"] for title, f in shapes.items()}
+    assert descriptions == {
+        "Both": "Steep and rocky.\n\nhttps://stub.example/both",
+        "Text only": "Just text.",
+        "Url only": "https://stub.example/url",
+        "Neither": "",
+    }
+
+
+def test_report_lists_each_sources_notes_under_its_title(workdir: Path) -> None:
+    stub = StubSource(ParseResult(shapes=[landmark("Hut")], notes=["first note", "second note"]))
+    quiet = StubSource(ParseResult(shapes=[]))
+    quiet.name, quiet.title = "quiet", "Quiet"
+
+    report = run_build(load_config(workdir / "config.toml"), [stub, quiet])
+
+    assert report == (
+        "Colorado / Stub: 1 Landmark\n"
+        "Colorado / Quiet: nothing\n"
+        "\n"
+        "Stub:\n"
+        "  - first note\n"
+        "  - second note\n"
+    )
+
+
+def test_backcountry_recon_keys_are_name_slug_and_geometry_hash(workdir: Path) -> None:
+    cache = SourceCache(workdir / "cache", "backcountry-recon")
+    first = BackcountryRecon().parse(cache).shapes
+    second = BackcountryRecon().parse(cache).shapes
+
+    keys = [s.key for s in first]
+    assert keys == [s.key for s in second]
+    assert len(set(keys)) == len(keys)
+    key_by_title = {s.title: s.key for s in first}
+    assert key_by_title["Herman Gulch Shuttle Parking"].startswith("herman-gulch-shuttle-parking-")
+    for key in keys:
+        slug, digest = key.rsplit("-", 1)
+        assert slug and len(digest) == 8 and int(digest, 16) >= 0

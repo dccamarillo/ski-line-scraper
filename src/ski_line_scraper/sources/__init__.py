@@ -8,7 +8,7 @@ from typing import TYPE_CHECKING, Protocol
 
 from ski_line_scraper.cache import SourceCache
 from ski_line_scraper.http import FetchPolicy
-from ski_line_scraper.model import Shape
+from ski_line_scraper.model import ParseResult
 
 if TYPE_CHECKING:
     from ski_line_scraper.fetch import FetchSession
@@ -39,8 +39,10 @@ class Source(Protocol):
         """
         ...
 
-    def parse(self, cache: SourceCache) -> list[Shape]:
-        """Turn this Source's cached raw data into Shapes, offline.
+    def parse(self, cache: SourceCache) -> ParseResult:
+        """Turn this Source's cached raw data into Shapes (plus report notes), offline.
+
+        Every Shape's `key` must be unique within the Source and stable across builds.
 
         Raises `MissingCacheError` (via `cache.read`) when something has not been fetched.
         """

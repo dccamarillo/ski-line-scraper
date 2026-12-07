@@ -49,10 +49,15 @@ def feature_collection(
                 "properties": {
                     "class": "Marker" if is_marker else "Shape",
                     "title": shape.title,
-                    "description": "",
+                    "description": description(shape),
                     "folderId": folder_id,
                     **style,
                 },
             }
         )
     return {"type": "FeatureCollection", "features": features}
+
+
+def description(shape: Shape) -> str:
+    """The CalTopo description: the Source's text, then the Source page URL if any."""
+    return "\n\n".join(part for part in (shape.description, shape.url) if part)
