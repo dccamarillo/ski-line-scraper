@@ -10,64 +10,13 @@ import pytest
 from ski_line_scraper.build import run_build
 from ski_line_scraper.cache import MissingCacheError
 from ski_line_scraper.config import load_config
-
-REPO = Path(__file__).resolve().parent.parent
-FIXTURE_CACHE = Path(__file__).resolve().parent / "fixtures" / "cache"
-
-TEST_CONFIG = """
-cache_dir = "cache"
-output_dir = "output"
-
-[regions.colorado]
-title = "Colorado"
-boundary = "{boundary}"
-
-[styles.descent]
-stroke = "#FF0000"
-stroke-width = 3
-stroke-opacity = 1
-pattern = "solid"
-
-[styles.ascent]
-stroke = "#0000FF"
-stroke-width = 2
-stroke-opacity = 1
-pattern = "dash"
-
-[styles.zone]
-stroke = "#00AA00"
-stroke-width = 1
-stroke-opacity = 1
-fill = "#00AA00"
-fill-opacity = 0.1
-
-[styles.hazard]
-stroke = "#CC0000"
-stroke-width = 1
-stroke-opacity = 1
-fill = "#CC0000"
-fill-opacity = 0.3
-
-[styles.trailhead]
-marker-color = "000000"
-marker-symbol = "circle-p"
-
-[styles.landmark]
-stroke = "#808080"
-stroke-width = 2
-stroke-opacity = 1
-fill = "#808080"
-fill-opacity = 0.2
-marker-color = "808080"
-marker-symbol = "point"
-"""
+from tests.support import FIXTURE_CACHE, write_test_config
 
 
 @pytest.fixture
 def workdir(tmp_path: Path) -> Path:
     """A working directory with a test config and a copy of the fixture cache."""
-    boundary = REPO / "regions" / "colorado.geojson"
-    (tmp_path / "config.toml").write_text(TEST_CONFIG.format(boundary=boundary))
+    write_test_config(tmp_path)
     shutil.copytree(FIXTURE_CACHE, tmp_path / "cache")
     return tmp_path
 
