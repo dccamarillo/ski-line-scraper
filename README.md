@@ -1,0 +1,50 @@
+# ski-line-scraper
+
+Collects backcountry ski terrain published by third-party **Sources** and turns it into
+CalTopo-style GeoJSON, one file per **Region** × **Source**, for importing by hand into a
+CalTopo map (see `GLOSSARY.md` for the vocabulary and `docs/adr/` for decisions).
+
+Sources so far: Backcountry Recon.
+
+## Setup
+
+```sh
+uv sync
+```
+
+## Running
+
+Two steps, both reading `config.toml` (pass `--config path` to use another file):
+
+```sh
+uv run ski-lines fetch   # download each Source into the raw cache (cache/)
+uv run ski-lines build   # offline: cache + config -> output/<region>/<source>.geojson
+```
+
+- `fetch` is polite: a minimum gap between requests per Source, a browser-like
+  User-Agent, and per-Source denylisted URLs that are never requested. Index resources
+  (e.g. Backcountry Recon's `Index.kml`) are re-downloaded every run; individual items are
+  downloaded only once, so an interrupted fetch resumes where it stopped.
+- `build` never touches the network. It keeps only shapes inside each Region's boundary,
+  styles them by kind from `config.toml`, writes `output/<region>/<source>.geojson` and
+  prints a report (also saved to `output/report.txt`). If the cache is missing data it
+  fails and tells you to run `fetch`.
+
+Import each `output/<region>/<source>.geojson` into that Region's CalTopo map; each lands
+in a single folder named after its Source. To refresh a Source, delete its folder in
+CalTopo and import the new file.
+
+## Configuration
+
+`config.toml` holds the cache and output locations, the Regions (name + boundary GeoJSON)
+and the style scheme (CalTopo properties per kind). The format is documented at the top
+of `config.toml` and in `src/ski_line_scraper/config.py`.
+
+## Development
+
+```sh
+uv run ruff check && uv run ruff format --check && uv run mypy src tests && uv run pytest
+```
+
+Tests never hit the network: they run `build` on a fixture cache (`tests/fixtures/cache/`,
+trimmed from recorded responses) and `fetch` against a fake HTTP transport and fake clock.

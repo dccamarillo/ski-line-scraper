@@ -1,0 +1,55 @@
+"""`fetch`: download what each Source publishes into the raw cache.
+
+Cache policy, enforced by `FetchSession`:
+- index resources (listings such as sitemaps or Backcountry Recon's Index.kml) are
+  downloaded again on every run, so new Routes are discovered;
+- item resources (one Route or page each) are downloaded only when not yet cached, so
+  an interrupted fetch resumes where it stopped.
+"""
+
+import logging
+from collections.abc import Sequence
+
+from ski_line_scraper.cache import SourceCache
+from ski_line_scraper.config import Config
+from ski_line_scraper.http import Clock, FetchPolicy, PoliteClient, Transport
+from ski_line_scraper.sources import Source, all_sources
+
+log = logging.getLogger(__name__)
+
+
+class FetchSession:
+    """What a Source's `fetch` step uses to download, scoped to that Source."""
+
+    def __init__(
+        self, source: str, policy: FetchPolicy, client: PoliteClient, cache: SourceCache
+    ) -> None:
+        self._source = source
+        self._policy = policy
+        self._client = client
+        self._cache = cache
+
+    def index(self, url: str, key: str) -> bytes:
+        """Download an index resource (always), cache it under `key`, return its body."""
+        return self._download(url, key)
+
+    def item(self, url: str, key: str) -> bytes:
+        """Return the cached item under `key`, downloading it first if it is missing."""
+        if self._cache.has(key):
+            return self._cache.read(key)
+        return self._download(url, key)
+
+    def _download(self, url: str, key: str) -> bytes:
+        log.info("%s: GET %s", self._source, url)
+        body = self._client.get(self._source, self._policy, url)
+        self._cache.write(key, body)
+        return body
+
+
+def run_fetch(
+    config: Config, transport: Transport, clock: Clock, sources: Sequence[Source] | None = None
+) -> None:
+    client = PoliteClient(transport, clock)
+    for source in all_sources() if sources is None else sources:
+        cache = SourceCache(config.cache_dir, source.name)
+        source.fetch(FetchSession(source.name, source.policy, client, cache))

@@ -1,0 +1,165 @@
+"""Fetch seam: a scripted fake HTTP transport and a fake clock in, cache contents out."""
+
+from collections.abc import Mapping
+from dataclasses import dataclass, field
+from pathlib import Path
+
+import pytest
+
+from ski_line_scraper.build import run_build
+from ski_line_scraper.cache import SourceCache
+from ski_line_scraper.config import load_config
+from ski_line_scraper.fetch import FetchSession, run_fetch
+from ski_line_scraper.http import DeniedPathError, FetchError, FetchPolicy, Response
+from ski_line_scraper.model import Shape
+from ski_line_scraper.sources.backcountry_recon import BackcountryRecon
+from tests.support import FIXTURE_CACHE, write_test_config
+
+BCR_INDEX_URL = "https://www.backcountryrecon.com/maps/Index.kml"
+
+
+class FakeClock:
+    def __init__(self) -> None:
+        self.now = 1000.0
+
+    def monotonic(self) -> float:
+        return self.now
+
+    def sleep(self, seconds: float) -> None:
+        assert seconds >= 0
+        self.now += seconds
+
+
+@dataclass
+class Request:
+    url: str
+    headers: Mapping[str, str]
+    at: float
+
+
+@dataclass
+class FakeTransport:
+    """Serves scripted bodies by URL (404 otherwise) and logs every request it receives."""
+
+    clock: FakeClock
+    responses: dict[str, bytes]
+    log: list[Request] = field(default_factory=list)
+
+    def get(self, url: str, headers: Mapping[str, str]) -> Response:
+        self.log.append(Request(url, dict(headers), self.clock.monotonic()))
+        if url in self.responses:
+            return Response(200, self.responses[url])
+        return Response(404, b"not found")
+
+    @property
+    def urls(self) -> list[str]:
+        return [r.url for r in self.log]
+
+
+class ListingSource:
+    """A minimal Source: its index is a list of item URLs, one per line."""
+
+    name = "listing"
+    title = "Listing"
+    index_url = "https://listing.example/index.txt"
+
+    def __init__(self, min_gap: float = 0.0, denylist: tuple[str, ...] = ()) -> None:
+        self.policy = FetchPolicy(min_gap=min_gap, denylist=denylist)
+
+    def fetch(self, session: FetchSession) -> None:
+        index = session.index(self.index_url, "index.txt")
+        for url in index.decode().split():
+            session.item(url, "items/" + url.rsplit("/", 1)[-1])
+
+    def parse(self, cache: SourceCache) -> list[Shape]:
+        return []
+
+
+def listing(*items: str) -> dict[str, bytes]:
+    responses = {ListingSource.index_url: "\n".join(items).encode()}
+    responses.update({url: f"body of {url}".encode() for url in items})
+    return responses
+
+
+@pytest.fixture
+def workdir(tmp_path: Path) -> Path:
+    write_test_config(tmp_path)
+    return tmp_path
+
+
+def test_fetch_then_build_produces_colorado_backcountry_recon(workdir: Path) -> None:
+    clock = FakeClock()
+    index_kml = (FIXTURE_CACHE / "backcountry-recon" / "Index.kml").read_bytes()
+    transport = FakeTransport(clock, {BCR_INDEX_URL: index_kml})
+    config = load_config(workdir / "config.toml")
+
+    run_fetch(config, transport, clock, [BackcountryRecon()])
+    report = run_build(config, [BackcountryRecon()])
+
+    assert transport.urls == [BCR_INDEX_URL]
+    assert (workdir / "cache" / "backcountry-recon" / "Index.kml").read_bytes() == index_kml
+    assert report == "Colorado / Backcountry Recon: 1 Zone, 1 Hazard, 4 Landmark\n"
+
+
+def test_requests_carry_a_browser_user_agent(workdir: Path) -> None:
+    clock = FakeClock()
+    transport = FakeTransport(clock, {BCR_INDEX_URL: b"<kml/>"})
+
+    run_fetch(load_config(workdir / "config.toml"), transport, clock, [BackcountryRecon()])
+
+    user_agent = transport.log[0].headers["User-Agent"]
+    assert user_agent.startswith("Mozilla/5.0")
+    assert "Chrome/" in user_agent
+
+
+def test_index_is_refetched_every_run_and_items_only_once(workdir: Path) -> None:
+    clock = FakeClock()
+    config = load_config(workdir / "config.toml")
+    a, b, c = (f"https://listing.example/{n}" for n in "abc")
+
+    first = FakeTransport(clock, listing(a, b))
+    run_fetch(config, first, clock, [ListingSource()])
+    second = FakeTransport(clock, listing(a, b, c))
+    run_fetch(config, second, clock, [ListingSource()])
+
+    assert first.urls == [ListingSource.index_url, a, b]
+    assert second.urls == [ListingSource.index_url, c]
+    cached = workdir / "cache" / "listing"
+    assert (cached / "index.txt").read_text() == f"{a}\n{b}\n{c}"
+    assert (cached / "items" / "c").read_text() == f"body of {c}"
+
+
+def test_requests_to_one_source_are_spaced_by_its_minimum_gap(workdir: Path) -> None:
+    clock = FakeClock()
+    transport = FakeTransport(
+        clock, listing("https://listing.example/a", "https://listing.example/b")
+    )
+
+    run_fetch(load_config(workdir / "config.toml"), transport, clock, [ListingSource(min_gap=60)])
+
+    assert [r.at for r in transport.log] == [1000.0, 1060.0, 1120.0]
+
+
+def test_denylisted_paths_are_never_requested(workdir: Path) -> None:
+    clock = FakeClock()
+    allowed = "https://listing.example/trail/1"
+    denied = "https://listing.example/ajax/trail/2"
+    transport = FakeTransport(clock, listing(allowed, denied))
+    source = ListingSource(denylist=("listing.example/ajax*",))
+
+    with pytest.raises(DeniedPathError, match="ajax/trail/2"):
+        run_fetch(load_config(workdir / "config.toml"), transport, clock, [source])
+
+    assert denied not in transport.urls
+    assert allowed in transport.urls
+
+
+def test_failed_downloads_are_not_cached(workdir: Path) -> None:
+    clock = FakeClock()
+    missing = "https://listing.example/gone"
+    transport = FakeTransport(clock, {ListingSource.index_url: missing.encode()})
+
+    with pytest.raises(FetchError, match="404"):
+        run_fetch(load_config(workdir / "config.toml"), transport, clock, [ListingSource()])
+
+    assert not (workdir / "cache" / "listing" / "items" / "gone").exists()
