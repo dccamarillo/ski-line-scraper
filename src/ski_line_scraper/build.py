@@ -4,6 +4,9 @@ Works offline. Output layout::
 
     <output_dir>/<region key>/<source name>.geojson
     <output_dir>/report.txt
+
+The report has one count line per Region x Source, then, for each Source whose parse
+returned notes, a blank line, a "<Source title>:" heading and one "  - <note>" per note.
 """
 
 import json
@@ -34,13 +37,17 @@ def run_build(config: Config, sources: Sequence[Source] | None = None) -> str:
         shapely.prepare(region.boundary)
         region_dir = config.output_dir / region.key
         region_dir.mkdir(parents=True, exist_ok=True)
-        for source, shapes in parsed:
-            inside = [s for s in shapes if region.boundary.intersects(s.geometry)]
+        for source, result in parsed:
+            inside = [s for s in result.shapes if region.boundary.intersects(s.geometry)]
             collection = feature_collection(source.title, inside, config.styles)
             (region_dir / f"{source.name}.geojson").write_text(json.dumps(collection, indent=1))
             counts = Counter(s.kind for s in inside)
             summary = ", ".join(f"{counts[k]} {k.label}" for k in Kind if counts[k])
             lines.append(f"{region.title} / {source.title}: {summary or 'nothing'}")
+
+    for source, result in parsed:
+        if result.notes:
+            lines += ["", f"{source.title}:", *(f"  - {note}" for note in result.notes)]
 
     report = "\n".join(lines) + "\n"
     (config.output_dir / "report.txt").write_text(report)

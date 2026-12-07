@@ -6,18 +6,29 @@ Cache keys:
 Placemarks are classified by colour only for now: a polygon's fill (PolyStyle), or a
 line's stroke (LineStyle) since lines have no fill. Red is a Hazard, yellow a Landmark,
 blue a Zone. Points, and shapes with no recognised colour, are Landmarks.
+
+Shape keys (stable identity for overrides) are `<slug>-<hash>`: `slug` is the placemark
+name lowercased with every run of non-alphanumerics replaced by "-" (trimmed; "shape" if
+empty), and `hash` is the first 8 hex digits of the SHA-1 of the geometry's WKT with
+coordinates rounded to 6 decimals (~0.1 m). So a key changes only if the name or the
+drawn geometry changes. Duplicate keys (same name and same geometry) get "-2", "-3", ...
+in document order.
 """
 
+import hashlib
+import re
 import xml.etree.ElementTree as ET
+from dataclasses import replace
 from enum import Enum, auto
 
+import shapely
 from shapely.geometry import LineString, Point, Polygon
 from shapely.geometry.base import BaseGeometry
 
 from ski_line_scraper.cache import SourceCache
 from ski_line_scraper.fetch import FetchSession
 from ski_line_scraper.http import FetchPolicy
-from ski_line_scraper.model import Kind, Shape
+from ski_line_scraper.model import Kind, ParseResult, Shape
 
 INDEX_URL = "https://www.backcountryrecon.com/maps/Index.kml"
 INDEX_KEY = "Index.kml"
@@ -49,15 +60,26 @@ class BackcountryRecon:
     def fetch(self, session: FetchSession) -> None:
         session.index(INDEX_URL, INDEX_KEY)
 
-    def parse(self, cache: SourceCache) -> list[Shape]:
+    def parse(self, cache: SourceCache) -> ParseResult:
         root = ET.fromstring(cache.read(INDEX_KEY))
         styles = _Styles(root)
         shapes = []
+        seen: dict[str, int] = {}
         for placemark in root.iter(f"{{{_NS['k']}}}Placemark"):
             shape = _parse_placemark(placemark, styles)
             if shape is not None:
+                seen[shape.key] = seen.get(shape.key, 0) + 1
+                if seen[shape.key] > 1:
+                    shape = replace(shape, key=f"{shape.key}-{seen[shape.key]}")
                 shapes.append(shape)
-        return shapes
+        return ParseResult(shapes=shapes)
+
+
+def shape_key(name: str, geometry: BaseGeometry) -> str:
+    """`<slug>-<hash>`; see the module docstring."""
+    slug = re.sub(r"[^a-z0-9]+", "-", name.lower()).strip("-") or "shape"
+    wkt = shapely.to_wkt(geometry, rounding_precision=6, trim=True)
+    return f"{slug}-{hashlib.sha1(wkt.encode()).hexdigest()[:8]}"
 
 
 def _parse_placemark(placemark: ET.Element, styles: "_Styles") -> Shape | None:
@@ -74,7 +96,12 @@ def _parse_placemark(placemark: ET.Element, styles: "_Styles") -> Shape | None:
         colour = _Colour.OTHER
     else:
         return None
-    return Shape(kind=_KIND_BY_COLOUR[colour], title=title, geometry=geometry)
+    return Shape(
+        kind=_KIND_BY_COLOUR[colour],
+        title=title,
+        geometry=geometry,
+        key=shape_key(title, geometry),
+    )
 
 
 def _coords(el: ET.Element) -> list[tuple[float, float]]:
