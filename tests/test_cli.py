@@ -1,0 +1,39 @@
+"""The command line: `ski-lines fetch` and `ski-lines build`."""
+
+import shutil
+from pathlib import Path
+
+import pytest
+
+from ski_line_scraper.cli import main
+from ski_line_scraper.config import load_config
+from ski_line_scraper.model import Kind
+from tests.support import FIXTURE_CACHE, REPO, write_test_config
+
+
+def test_build_prints_the_report(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    config = write_test_config(tmp_path)
+    shutil.copytree(FIXTURE_CACHE, tmp_path / "cache")
+
+    assert main(["build", "--config", str(config)]) == 0
+
+    assert capsys.readouterr().out == "Colorado / Backcountry Recon: 1 Zone, 1 Hazard, 4 Landmark\n"
+
+
+def test_build_with_an_empty_cache_tells_you_to_run_fetch(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    config = write_test_config(tmp_path)
+
+    assert main(["build", "--config", str(config)]) == 1
+
+    err = capsys.readouterr().err
+    assert "backcountry-recon" in err
+    assert "Run `ski-lines fetch` first" in err
+
+
+def test_shipped_config_defines_colorado_and_a_style_for_every_kind() -> None:
+    config = load_config(REPO / "config.toml")
+
+    assert [r.title for r in config.regions] == ["Colorado"]
+    assert config.styles[Kind.TRAILHEAD]["marker-symbol"] == "circle-p"

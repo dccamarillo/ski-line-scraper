@@ -1,0 +1,63 @@
+# ski-lines configuration. Relative paths are resolved against this file's directory.
+# Format reference: src/ski_line_scraper/config.py
+
+cache_dir = "cache"    # raw responses written by `fetch`, read by `build`
+output_dir = "output"  # <region>/<source>.geojson and report.txt written by `build`
+
+# Regions: only shapes intersecting a Region's boundary go into its files.
+# The key ("colorado") names the output sub-directory.
+[regions.colorado]
+title = "Colorado"
+boundary = "regions/colorado.geojson"  # US Census TIGERweb state polygon
+
+# Style scheme, one table per Kind, ignoring the Sources' own colours.
+# Values are CalTopo GeoJSON properties copied verbatim onto features of that Kind:
+# keys starting with "marker-" go on Markers (points), all others on Shapes.
+# Colours: "stroke"/"fill" are "#RRGGBB"; "marker-color" is "RRGGBB" without "#".
+# CalTopo "pattern" values other than "solid" are its own encoded strings, e.g. the
+# chevrons "M-5 5L0 -5M5 5L0 -5,20,40,T" seen on Front Range Skimo's map; "dash" below is
+# a guess: check it after an import and adjust here.
+
+[styles.descent]
+stroke = "#FF0000"
+stroke-width = 3
+stroke-opacity = 1
+pattern = "solid"
+
+[styles.ascent]
+stroke = "#0000FF"
+stroke-width = 2
+stroke-opacity = 1
+pattern = "dash"
+
+[styles.zone]
+stroke = "#3366FF"
+stroke-width = 1
+stroke-opacity = 0.6
+pattern = "solid"
+fill = "#3366FF"
+fill-opacity = 0.1
+
+[styles.hazard]
+stroke = "#CC0000"
+stroke-width = 1
+stroke-opacity = 1
+pattern = "solid"
+fill = "#CC0000"
+fill-opacity = 0.35
+
+[styles.trailhead]
+marker-color = "000000"
+marker-symbol = "circle-p"  # CalTopo's parking symbol
+marker-size = "1"
+
+[styles.landmark]
+stroke = "#808080"
+stroke-width = 2
+stroke-opacity = 1
+pattern = "solid"
+fill = "#808080"
+fill-opacity = 0.2
+marker-color = "808080"
+marker-symbol = "point"
+marker-size = "1"
