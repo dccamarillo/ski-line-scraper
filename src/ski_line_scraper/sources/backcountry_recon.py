@@ -2,6 +2,11 @@
 
 Cache keys:
     Index.kml   https://www.backcountryrecon.com/maps/Index.kml (index, re-fetched every run)
+    pages/...   each Zone page linked from Index.kml (items, fetched once); see
+                `backcountry_recon_pages` for the key and the page text
+
+A shape whose placemark links a Zone page gets that page's text as its description and
+the page as its url; other shapes get neither (title only).
 
 Placemarks are classified by colour only for now: a polygon's fill (PolyStyle), or a
 line's stroke (LineStyle) since lines have no fill. Red is a Hazard, yellow a Landmark,
@@ -29,6 +34,7 @@ from ski_line_scraper.cache import SourceCache
 from ski_line_scraper.fetch import FetchSession
 from ski_line_scraper.http import FetchPolicy
 from ski_line_scraper.model import Kind, ParseResult, Shape
+from ski_line_scraper.sources.backcountry_recon_pages import page_key, page_text, page_url
 
 INDEX_URL = "https://www.backcountryrecon.com/maps/Index.kml"
 INDEX_KEY = "Index.kml"
@@ -58,16 +64,24 @@ class BackcountryRecon:
     policy = FetchPolicy(min_gap=5.0)
 
     def fetch(self, session: FetchSession) -> None:
-        session.index(INDEX_URL, INDEX_KEY)
+        root = ET.fromstring(session.index(INDEX_URL, INDEX_KEY))
+        urls = (_page_url(placemark) for placemark in root.iter(f"{{{_NS['k']}}}Placemark"))
+        for url in dict.fromkeys(url for url in urls if url):
+            session.item(url, page_key(url))
 
     def parse(self, cache: SourceCache) -> ParseResult:
         root = ET.fromstring(cache.read(INDEX_KEY))
         styles = _Styles(root)
         shapes = []
         seen: dict[str, int] = {}
+        texts: dict[str, str] = {}
         for placemark in root.iter(f"{{{_NS['k']}}}Placemark"):
             shape = _parse_placemark(placemark, styles)
             if shape is not None:
+                if url := _page_url(placemark):
+                    if url not in texts:
+                        texts[url] = page_text(cache.read(page_key(url)))
+                    shape = replace(shape, description=texts[url], url=url)
                 seen[shape.key] = seen.get(shape.key, 0) + 1
                 if seen[shape.key] > 1:
                     shape = replace(shape, key=f"{shape.key}-{seen[shape.key]}")
@@ -80,6 +94,10 @@ def shape_key(name: str, geometry: BaseGeometry) -> str:
     slug = re.sub(r"[^a-z0-9]+", "-", name.lower()).strip("-") or "shape"
     wkt = shapely.to_wkt(geometry, rounding_precision=6, trim=True)
     return f"{slug}-{hashlib.sha1(wkt.encode()).hexdigest()[:8]}"
+
+
+def _page_url(placemark: ET.Element) -> str | None:
+    return page_url(placemark.findtext("k:description", default="", namespaces=_NS))
 
 
 def _parse_placemark(placemark: ET.Element, styles: "_Styles") -> Shape | None:
