@@ -30,6 +30,11 @@ CalTopo folders (named after Zones, e.g. "Indian Peaks - Blue Lake Zone") have n
 and are not written; they, and the peak pages linking to a shape's map, are kept on each
 `DrawnShape` as context for matching shapes to route text.
 
+Route text (see `front_range_skimo_routes`) is matched to Descents by `match_routes`:
+matched shapes get the route's full text and its peak page URL, unmatched Descents keep
+their title only, and both unmatched shapes and unmatched route text go in the report.
+Match overrides (shape key -> route id ``<page slug>#<number>``, or None) win.
+
 Shape keys: ``caltopo/<feature id>`` for the CalTopo map (CalTopo's own stable id), and
 ``mymaps/<mid>/<slug>-<hash>`` for My Maps, where `slug` is the placemark name lowercased
 with every run of non-alphanumerics replaced by "-" ("shape" if empty) and `hash` the first
