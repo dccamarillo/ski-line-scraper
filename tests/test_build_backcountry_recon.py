@@ -312,3 +312,99 @@ def test_yellow_ascent_route_lines_are_ascents(build_kml: Any) -> None:
         "Bridge": "Landmark",
         "Ascent Parking": "Landmark",
     }
+
+
+BCR = "http://www.backcountryrecon.com"
+
+
+def test_differently_named_shapes_sharing_a_page_are_descents(build_kml: Any) -> None:
+    neva = BCR + "/colorado/front-range/mt-neva/"
+    built = build_kml(
+        kml(
+            [
+                # Each would be a Zone by name or by geometry on its own.
+                rectangle("Northeast Slopes", 110, 130, at=(0, 0), link=neva),
+                rectangle("Juliet", 300, 600, at=(500, 0), link=neva),
+                rectangle("Phoebe", 300, 600, at=(1000, 0), link=neva),
+                # One name drawn twice is not a group: each falls through to geometry.
+                rectangle("Hawaii", 300, 600, at=(3000, 0), link=BCR + "/c/hawaii/"),
+                rectangle("Hawaii", 300, 600, at=(3500, 0), link=BCR + "/c/hawaii/"),
+            ]
+        )
+    )
+
+    assert sorted(built.kinds().items()) == [
+        ("Hawaii", "Zone"),
+        ("Juliet", "Descent"),
+        ("Northeast Slopes", "Descent"),
+        ("Phoebe", "Descent"),
+    ]
+    assert sorted(note.split(" [")[0] for note in built.notes()) == ["Hawaii", "Hawaii"]
+
+
+def test_page_links_match_across_scheme_trailing_slash_and_old_paths(build_kml: Any) -> None:
+    built = build_kml(
+        kml(
+            [
+                rectangle("A1", 300, 600, at=(0, 0), link=BCR + "/colorado/x/a/"),
+                rectangle(
+                    "A2",
+                    300,
+                    600,
+                    at=(500, 0),
+                    link="https://www.backcountryrecon.com/colorado/x/a",
+                ),
+                # Old-style path to the same page: same slug, a few hundred metres away.
+                rectangle("B1", 300, 600, at=(0, 2000), link=BCR + "/colorado/front-range/mt-b/"),
+                rectangle("B2", 300, 600, at=(500, 2000), link=BCR + "/colorado/gilpin/mt-b"),
+                # Same slug, 20 km apart: two different pages.
+                rectangle("C1", 300, 600, at=(0, 4000), link=BCR + "/colorado/berthoud/c/"),
+                rectangle("C2", 300, 600, at=(20000, 4000), link=BCR + "/colorado/clear/c/"),
+            ]
+        )
+    )
+
+    assert built.kinds() == {
+        "A1": "Descent",
+        "A2": "Descent",
+        "B1": "Descent",
+        "B2": "Descent",
+        "C1": "Zone",
+        "C2": "Zone",
+    }
+
+
+def test_a_much_larger_zone_named_member_is_the_zone_outline(build_kml: Any) -> None:
+    def page(slug: str) -> str:
+        return f"{BCR}/colorado/aspen/{slug}/"
+
+    built = build_kml(
+        kml(
+            [
+                rectangle("Maroon Bowl", 900, 1000, at=(0, 0), link=page("maroon-bowl")),
+                line("N1", at=(0, 0), link=page("maroon-bowl")),
+                line("N2", at=(100, 0), link=page("maroon-bowl")),
+                rectangle("Rock Springs Bowl", 500, 500, at=(3000, 0), link=page("rock")),
+                rectangle("Why Not", 150, 400, at=(3500, 0), link=page("rock")),
+                # Not much larger: both are Descents.
+                rectangle("Riley Bowl", 500, 600, at=(6000, 0), link=page("huntsman")),
+                rectangle("Elk Bowl", 450, 600, at=(6600, 0), link=page("huntsman")),
+                # Much larger but not Zone-named: both are Descents.
+                rectangle("Four Pines", 700, 1000, at=(9000, 0), link=page("four-pines")),
+                rectangle("Broken Branch", 40, 200, at=(9500, 0), link=page("four-pines")),
+            ]
+        )
+    )
+
+    assert built.kinds() == {
+        "Maroon Bowl": "Zone",
+        "N1": "Descent",
+        "N2": "Descent",
+        "Rock Springs Bowl": "Zone",
+        "Why Not": "Descent",
+        "Riley Bowl": "Descent",
+        "Elk Bowl": "Descent",
+        "Four Pines": "Descent",
+        "Broken Branch": "Descent",
+    }
+    assert built.notes() == []

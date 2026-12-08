@@ -3,9 +3,25 @@
 Cache keys:
     Index.kml   https://www.backcountryrecon.com/maps/Index.kml (index, re-fetched every run)
 
-Placemarks are classified by colour only for now: a polygon's fill (PolyStyle), or a
-line's stroke (LineStyle) since lines have no fill. Red is a Hazard, yellow a Landmark,
-blue a Zone. Points, and shapes with no recognised colour, are Landmarks.
+Classification. Colour is a polygon's fill (PolyStyle), or a line's stroke (LineStyle)
+since lines have no fill.
+- Red is a Hazard. Yellow is a Landmark, or an Ascent for a line named like an ascent
+  route ("Approximate Ascent Route"). Points, and other shapes with no recognised colour,
+  are Landmarks; but an unstyled line with a page link is a Descent.
+- Blue shapes are skiable, and the first of these rules that applies decides them:
+  1. Shared page link: if 2 or more differently named skiable shapes link to one page,
+     each is a Descent (the page is their Zone), except a member with a Zone-type name
+     and at least 4 times the area of every other member, which is the Zone outline.
+  2. Name keyword: the title's last keyword (couloir, chute, gully, ... -> Descent;
+     bowl, face, ridge, trees, ... -> Zone).
+  3. Geometry: Descent if the minimum rotated rectangle is narrower than 120 m, or
+     narrower than 200 m and at least 4 times as long as wide; otherwise Zone. Each of
+     these is listed in the build report.
+
+Page links (the description's "More Info" href) are normalised: http and https, and a
+trailing slash, don't matter; and links with the same slug (last path segment) whose
+shapes are within 3 km of each other are one page (old-style paths), named by the
+longest path.
 
 Shape keys (stable identity for overrides) are `<slug>-<hash>`: `slug` is the placemark
 name lowercased with every run of non-alphanumerics replaced by "-" (trimmed; "shape" if
@@ -20,8 +36,9 @@ import math
 import re
 import warnings
 import xml.etree.ElementTree as ET
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from enum import Enum, auto
+from urllib.parse import urlsplit
 
 import shapely
 from shapely.geometry import LineString, Point, Polygon
@@ -68,6 +85,15 @@ _ELONGATED_DESCENT_MAX_WIDTH = 200.0
 _DESCENT_MIN_ELONGATION = 4.0
 _EARTH_RADIUS = 6_371_000.0
 
+# In a shared-page group, a Zone-named member at least this many times the area of every
+# other member is the Zone's outline rather than a Descent.
+_ZONE_OUTLINE_MIN_AREA_RATIO = 4.0
+
+# Two page links with the same last path segment (slug) are the same page if their shapes
+# are closer than this: Backcountry Recon renamed some paths, and old-style links remain.
+# Genuinely different pages that share a slug ("north-face") are 5 km or more apart.
+_SAME_PAGE_MAX_DISTANCE = 3000.0
+
 
 class BackcountryRecon:
     name = "backcountry-recon"
@@ -89,7 +115,7 @@ class BackcountryRecon:
             if placemark is not None and placemark.key not in seen:
                 seen.add(placemark.key)
                 placemarks.append(placemark)
-        return _classify(placemarks)
+        return _classify(_merge_old_paths(placemarks))
 
 
 def shape_key(name: str, geometry: BaseGeometry) -> str:
@@ -105,35 +131,109 @@ class _Placemark:
     geometry: BaseGeometry
     key: str
     colour: _Colour
-    link: str | None  # the "More Info" page link in the description, as written
+    page: str | None  # the "More Info" page link, normalised (see _page_url)
 
 
 def _classify(placemarks: list[_Placemark]) -> ParseResult:
+    shared = _shared_pages(placemarks)
+    outlines = {_zone_outline(members) for members in shared.values()} - {None}
     shapes = []
     notes = []
     for placemark in placemarks:
         if placemark.colour is _Colour.YELLOW and isinstance(placemark.geometry, LineString):
             is_ascent = _ASCENT_WORD.search(placemark.title)
             kind = Kind.ASCENT if is_ascent else Kind.LANDMARK
-        elif (
-            placemark.colour is _Colour.OTHER
-            and isinstance(placemark.geometry, LineString)
-            and placemark.link
-        ):
+        elif not _is_skiable(placemark):
+            kind = _KIND_BY_COLOUR[placemark.colour]
+        elif placemark.colour is _Colour.OTHER:  # an unstyled line with a page link
             kind = Kind.DESCENT
-        elif placemark.colour is _Colour.BLUE and (named := _kind_by_name(placemark.title)):
+        elif placemark.page in shared:
+            kind = Kind.ZONE if placemark.key in outlines else Kind.DESCENT
+        elif named := _kind_by_name(placemark.title):
             kind = named
-        elif placemark.colour is _Colour.BLUE:
+        else:
             width, elongation = _width_and_elongation(placemark.geometry)
             kind = Kind.DESCENT if _is_narrow(width, elongation) else Kind.ZONE
             notes.append(
                 f"{placemark.title} [{placemark.key}]: {kind.label} by geometry "
                 f"(width {width:.0f} m, elongation {elongation:.1f})"
             )
-        else:
-            kind = _KIND_BY_COLOUR[placemark.colour]
         shapes.append(Shape(kind, placemark.title, placemark.geometry, placemark.key))
     return ParseResult(shapes=shapes, notes=notes)
+
+
+def _merge_old_paths(placemarks: list[_Placemark]) -> list[_Placemark]:
+    """Point links to the same page at one URL: pages with the same slug whose shapes are
+    within _SAME_PAGE_MAX_DISTANCE are one page, named by its longest path."""
+    centres: dict[str, list[Point]] = {}
+    for placemark in placemarks:
+        if placemark.page is not None:
+            centres.setdefault(placemark.page, []).append(placemark.geometry.centroid)
+    by_slug: dict[str, list[str]] = {}
+    for page in centres:
+        by_slug.setdefault(page.rstrip("/").rsplit("/", 1)[-1], []).append(page)
+
+    canonical: dict[str, str] = {}
+    for pages in by_slug.values():
+        clusters: list[list[str]] = []
+        for page in pages:
+            near = [c for c in clusters if any(_near(centres[page], centres[o]) for o in c)]
+            clusters = [c for c in clusters if c not in near]
+            clusters.append([page] + [o for c in near for o in c])
+        for cluster in clusters:
+            name = max(cluster, key=lambda p: (p.count("/"), p))
+            canonical.update((page, name) for page in cluster)
+    return [replace(p, page=canonical[p.page]) if p.page is not None else p for p in placemarks]
+
+
+def _near(these: list[Point], those: list[Point]) -> bool:
+    return any(_distance(a, b) < _SAME_PAGE_MAX_DISTANCE for a in these for b in those)
+
+
+def _distance(a: Point, b: Point) -> float:
+    """Metres between two lon/lat points (equirectangular; fine over tens of kilometres)."""
+    metres_per_degree = math.radians(1) * _EARTH_RADIUS
+    east = (a.x - b.x) * metres_per_degree * math.cos(math.radians((a.y + b.y) / 2))
+    return math.hypot(east, (a.y - b.y) * metres_per_degree)
+
+
+def _is_skiable(placemark: _Placemark) -> bool:
+    """Blue shapes, and unstyled lines with a page link (e.g. Maroon Bowl's N1-N7)."""
+    return placemark.colour is _Colour.BLUE or (
+        placemark.colour is _Colour.OTHER
+        and isinstance(placemark.geometry, LineString)
+        and placemark.page is not None
+    )
+
+
+def _shared_pages(placemarks: list[_Placemark]) -> dict[str, list[_Placemark]]:
+    """Pages linked from 2 or more differently named skiable shapes, with those shapes."""
+    by_page: dict[str, list[_Placemark]] = {}
+    for placemark in placemarks:
+        if placemark.page is not None and _is_skiable(placemark):
+            by_page.setdefault(placemark.page, []).append(placemark)
+    return {
+        page: members
+        for page, members in by_page.items()
+        if len({member.title for member in members}) >= 2
+    }
+
+
+def _zone_outline(members: list[_Placemark]) -> str | None:
+    """The key of the member that outlines the page's Zone, if any.
+
+    That is a member with a Zone-type name whose area is at least
+    _ZONE_OUTLINE_MIN_AREA_RATIO times that of every other member.
+    """
+    areas = sorted(((_area(m.geometry), m) for m in members), key=lambda pair: pair[0])
+    (largest, outline), (runner_up, _) = areas[-1], areas[-2]
+    if (
+        largest > 0
+        and largest >= _ZONE_OUTLINE_MIN_AREA_RATIO * runner_up
+        and _kind_by_name(outline.title) is Kind.ZONE
+    ):
+        return outline.key
+    return None
 
 
 def _kind_by_name(title: str) -> Kind | None:
@@ -154,15 +254,8 @@ def _is_narrow(width: float, elongation: float) -> bool:
 
 
 def _width_and_elongation(geometry: BaseGeometry) -> tuple[float, float]:
-    """The short side in metres of the minimum rotated rectangle, and long side / short side.
-
-    Uses a local equirectangular projection about the shape's centroid, which is accurate
-    to well under 1% over the few kilometres a shape spans.
-    """
-    centre = geometry.centroid
-    metres_per_degree = math.radians(1) * _EARTH_RADIUS
-    scale = (metres_per_degree * math.cos(math.radians(centre.y)), metres_per_degree)
-    local = shapely.transform(geometry, lambda xy: (xy - (centre.x, centre.y)) * scale)
+    """The short side in metres of the minimum rotated rectangle, and long side / short side."""
+    local = _in_metres(geometry)
     with warnings.catch_warnings():
         # GEOS's rotating calipers divide by zero on axis-aligned edges; the result is fine.
         warnings.simplefilter("ignore", RuntimeWarning)
@@ -172,6 +265,23 @@ def _width_and_elongation(geometry: BaseGeometry) -> tuple[float, float]:
     corners = rectangle.exterior.coords
     width, length = sorted((math.dist(corners[0], corners[1]), math.dist(corners[1], corners[2])))
     return width, (length / width if width else math.inf)
+
+
+def _area(geometry: BaseGeometry) -> float:
+    """Area in square metres (0 for lines and points)."""
+    return float(_in_metres(geometry).area)
+
+
+def _in_metres(geometry: BaseGeometry) -> BaseGeometry:
+    """`geometry` in metres east and north of its centroid.
+
+    A local equirectangular projection: accurate to well under 1% over the few kilometres
+    a shape spans.
+    """
+    centre = geometry.centroid
+    metres_per_degree = math.radians(1) * _EARTH_RADIUS
+    scale = (metres_per_degree * math.cos(math.radians(centre.y)), metres_per_degree)
+    return shapely.transform(geometry, lambda xy: (xy - (centre.x, centre.y)) * scale)
 
 
 def _parse_placemark(placemark: ET.Element, styles: "_Styles") -> _Placemark | None:
@@ -191,8 +301,14 @@ def _parse_placemark(placemark: ET.Element, styles: "_Styles") -> _Placemark | N
     description = placemark.findtext("k:description", default="", namespaces=_NS)
     link = re.search(r'href="([^"]+)"', description)
     return _Placemark(
-        title, geometry, shape_key(title, geometry), colour, link[1] if link else None
+        title, geometry, shape_key(title, geometry), colour, _page_url(link[1]) if link else None
     )
+
+
+def _page_url(link: str) -> str:
+    """http and https, and a trailing slash or not, are the same page."""
+    parts = urlsplit(link.strip())
+    return f"https://{parts.netloc.lower()}{parts.path.rstrip('/')}/"
 
 
 def _coords(el: ET.Element) -> list[tuple[float, float]]:
