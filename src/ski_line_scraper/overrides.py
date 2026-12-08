@@ -15,6 +15,7 @@ To add a kind of override, add a field to `SourceOverrides` and a branch in
 """
 
 import tomllib
+from collections.abc import Iterable
 from dataclasses import dataclass, field, replace
 from pathlib import Path
 from typing import Any
@@ -39,6 +40,11 @@ class Overrides:
 
     def for_source(self, name: str) -> SourceOverrides:
         return self.by_source.get(name, SourceOverrides())
+
+    def unknown_sources(self, names: Iterable[str]) -> list[str]:
+        """The Sources named in the overrides file but not in `names`."""
+        known = set(names)
+        return [name for name in self.by_source if name not in known]
 
 
 def load_overrides(path: Path) -> Overrides:

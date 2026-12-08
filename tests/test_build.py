@@ -271,3 +271,27 @@ def test_missing_zone_page_fails_with_a_message_to_run_fetch(workdir: Path) -> N
 
     with pytest.raises(MissingCacheError, match=r"dogleg\.html"):
         build(workdir)
+
+
+def test_kind_overrides_apply_to_any_source_and_stale_ones_are_reported(tmp_path: Path) -> None:
+    config = write_test_config(
+        tmp_path,
+        '[stub.kind]\nhut = "trailhead"\ngone = "zone"\n\n[no-such-source.kind]\nhut = "zone"\n',
+    )
+    stub = StubSource(ParseResult(shapes=[landmark("Hut"), landmark("Peak")], notes=["a note"]))
+
+    report = run_build(load_config(config), [stub])
+
+    assert report == (
+        "Colorado / Stub: 1 Trailhead, 1 Landmark\n"
+        "\n"
+        "Stub:\n"
+        "  - a note\n"
+        "  - override [gone] = zone: matches no shape\n"
+        "\n"
+        "Overrides:\n"
+        "  - [no-such-source]: no Source named no-such-source\n"
+    )
+    path = tmp_path / "output" / "colorado" / "stub.geojson"
+    hut = by_title(json.loads(path.read_text()))["Hut"]["properties"]
+    assert hut["marker-symbol"] == "circle-p"
