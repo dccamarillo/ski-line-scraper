@@ -9,6 +9,9 @@ verbatim API responses:
 - 7000857 Mt. Rainier: South Face via Fuhrer Finger (WA): ski line outside Colorado
 `sitemap-trails-1.xml` and `routes/9900001.json` ("Border Chute") are SYNTHETIC: a copy of
 Dragontail's response moved to a line about 250 m north of Colorado's border, in Wyoming.
+`pages/<id>.html` are recorded route pages for 7000858 and 7000295, trimmed to the title
+bar, statistics and text (head, scripts, comments and the ratings section onward removed).
+The other routes' pages are not cached (as if `fetch` had not reached them yet).
 """
 
 import json
@@ -89,13 +92,64 @@ def test_each_routes_start_point_is_a_trailhead_marker(workdir: Path) -> None:
     assert shapes["Torreys Peak trailhead"]["geometry"]["coordinates"] == [-105.80498, 39.69145]
 
 
-def test_shapes_link_back_to_the_route_page(workdir: Path) -> None:
-    build(workdir)
+def test_routes_whose_page_is_not_fetched_yet_link_back_without_text(workdir: Path) -> None:
+    report = build(workdir)
 
     shapes = shapes_by_title(colorado_pp(workdir))
     url = "https://www.powderproject.com/trail/7000143/dragontail-couloir"
     assert shapes["Dragontail Couloir"]["properties"]["description"] == url
     assert shapes["Dragontail Couloir trailhead"]["properties"]["description"] == url
+    assert report == (
+        "Colorado / Powder Project: 1 Descent, 1 Ascent, 2 Trailhead\n"
+        "\n"
+        "Powder Project:\n"
+        "  - 3 routes have no text because their pages are not fetched yet "
+        "(run `ski-lines fetch` to continue)\n"
+    )
+
+
+TORREYS_DESCRIPTION = """\
+Difficulty: Easy/Intermediate
+Rating: 3.7 stars (3 votes)
+Length: 6.4 mi (10.3 km)
+Vert: 4,314' up (1,315 m), 0' down (0 m)
+High: 14,126' (4,306 m)
+Low: 9,812' (2,991 m)
+Slope: 13% avg (7°), 36% max (20°)
+
+Description
+This route shows the full approach to Torreys Peak. Since CR 321 to the Grizzly Gulch \
+turn off and the Grays Peak trailhead is not maintained, you can't drive very far up the \
+road until May. So, worst case is that you have to start from the parking lot at the \
+Bakerville exit from I-70.
+
+From there, follow Stevens Gulch Road. Only about a mile up the road, you'll pass the \
+turnoff for Grizzly Gulch which would bring you to the base of Emperor Couloir, the \
+Tuning Forks, and Grizzly Couloir, however, that's not where we're going so continue \
+on, up 321.The road ends at the Grays Peak trailhead, where you'll find a parking area, \
+some maps, and a bathroom.
+
+From here, it's often best skinning to follow the creek, under the bridge. If it's \
+later in the spring, that will be melted out, and you'll need to follow the summer \
+trail. Either way, head up Stevens Gulch and gain views of Grays and Torreys as you come \
+around Kelso Mountain.
+
+Once Torreys in in full view, make sure that you move right, to the gap between some \
+moraine features and the ridge between Kelso Mountain and Torreys. You should have a \
+wonderful view of Dead Dog Couloir at this point. Take a left and start gaining \
+altitude on the west side of the moraine features. Follow these up into the Grays Peak \
+Bowl. Traverse this bowl while gaining elevation to make the saddle between Grays and \
+Torreys (preferably, avoid the cornice that often develops on this saddle). Once there, \
+head north to the summit of Torreys Peak (it's closer than it looks).
+
+https://www.powderproject.com/trail/7000858/torreys-peak"""
+
+
+def test_descriptions_hold_the_statistics_the_route_text_and_the_url(workdir: Path) -> None:
+    build(workdir)
+
+    shapes = shapes_by_title(colorado_pp(workdir))
+    assert shapes["Torreys Peak"]["properties"]["description"] == TORREYS_DESCRIPTION
 
 
 def test_leaves_out_routes_outside_colorado_including_near_the_border(workdir: Path) -> None:
@@ -107,7 +161,7 @@ def test_leaves_out_routes_outside_colorado_including_near_the_border(workdir: P
         "Torreys Peak",
         "Torreys Peak trailhead",
     }
-    assert report == "Colorado / Powder Project: 1 Descent, 1 Ascent, 2 Trailhead\n"
+    assert report.startswith("Colorado / Powder Project: 1 Descent, 1 Ascent, 2 Trailhead\n")
 
 
 def test_routes_not_fetched_yet_are_left_out_and_counted_in_the_report(workdir: Path) -> None:
@@ -121,6 +175,8 @@ def test_routes_not_fetched_yet_are_left_out_and_counted_in_the_report(workdir: 
         "\n"
         "Powder Project:\n"
         "  - 1 routes listed in the sitemaps are not fetched yet "
+        "(run `ski-lines fetch` to continue)\n"
+        "  - 3 routes have no text because their pages are not fetched yet "
         "(run `ski-lines fetch` to continue)\n"
     )
 
