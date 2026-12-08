@@ -13,6 +13,7 @@ from ski_line_scraper.cache import MissingCacheError, SourceCache
 from ski_line_scraper.config import load_config
 from ski_line_scraper.http import FetchPolicy
 from ski_line_scraper.model import Kind, ParseResult, Shape
+from ski_line_scraper.overrides import SourceOverrides
 from ski_line_scraper.sources.backcountry_recon import BackcountryRecon
 from tests.support import FIXTURE_CACHE, write_test_config
 
@@ -42,7 +43,7 @@ class StubSource:
     def fetch(self, session: object) -> None:
         pass
 
-    def parse(self, cache: SourceCache) -> ParseResult:
+    def parse(self, cache: SourceCache, overrides: SourceOverrides) -> ParseResult:
         return self.result
 
 
@@ -205,8 +206,8 @@ def test_report_lists_each_sources_notes_under_its_title(workdir: Path) -> None:
 
 def test_backcountry_recon_keys_are_name_slug_and_geometry_hash(workdir: Path) -> None:
     cache = SourceCache(workdir / "cache", "backcountry-recon")
-    first = BackcountryRecon().parse(cache).shapes
-    second = BackcountryRecon().parse(cache).shapes
+    first = BackcountryRecon().parse(cache, SourceOverrides()).shapes
+    second = BackcountryRecon().parse(cache, SourceOverrides()).shapes
 
     keys = [s.key for s in first]
     assert keys == [s.key for s in second]

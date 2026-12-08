@@ -7,8 +7,14 @@ by Shape `key` (see `model.Shape`)::
     [backcountry-recon.kind]          # force a shape's Kind
     dogleg-fb8db722 = "zone"          # descent ascent zone hazard trailhead landmark
 
-Kind overrides apply to every Source, in `build`, after the Source's parse. An override
-whose Source or shape key matches nothing is listed in the build report.
+    [front-range-skimo.match]         # force a shape's route text (Front Range Skimo)
+    "caltopo/e3550f1a-..." = "toll#1" # route id: "<peak page slug>#<route number>"
+    "caltopo/7737685b-..." = ""       # "" forces no match: the shape stays title-only
+
+Every Source gets its overrides in `parse` (see `sources.Source`); only Sources that
+match route text to shapes use `match`. Kind overrides apply to every Source, in
+`build`, after the Source's parse. An override whose Source or shape key matches
+nothing, or whose route id names no route, is listed in the build report.
 
 To add a kind of override, add a field to `SourceOverrides` and a branch in
 `_load_source`.
@@ -32,6 +38,8 @@ class SourceOverrides:
     """One Source's overrides."""
 
     kinds: dict[str, Kind] = field(default_factory=dict)  # shape key -> forced Kind
+    # shape key -> forced route id, or None for no match ("" in the file)
+    matches: dict[str, str | None] = field(default_factory=dict)
 
 
 @dataclass(frozen=True)
@@ -62,11 +70,22 @@ def load_overrides(path: Path) -> Overrides:
 
 def _load_source(path: Path, source: str, tables: dict[str, Any]) -> SourceOverrides:
     kinds: dict[str, Kind] = {}
+    matches: dict[str, str | None] = {}
     for section, entries in tables.items():
-        if section != "kind" or not isinstance(entries, dict):
+        if section not in ("kind", "match") or not isinstance(entries, dict):
             raise OverridesError(
-                f"overrides {path}: unknown table [{source}.{section}] (expected [{source}.kind])"
+                f"overrides {path}: unknown table [{source}.{section}]"
+                f" (expected [{source}.kind] or [{source}.match])"
             )
+        if section == "match":
+            for key, value in entries.items():
+                if not isinstance(value, str):
+                    raise OverridesError(
+                        f"overrides {path}: [{source}.match] {key} = {value!r} must be a"
+                        ' route id ("<page slug>#<number>") or "" for no match'
+                    )
+                matches[key] = value or None
+            continue
         for key, value in entries.items():
             try:
                 kinds[key] = Kind(value)
@@ -75,7 +94,7 @@ def _load_source(path: Path, source: str, tables: dict[str, Any]) -> SourceOverr
                 raise OverridesError(
                     f"overrides {path}: [{source}.kind] {key} = {value!r} is not one of {allowed}"
                 ) from None
-    return SourceOverrides(kinds=kinds)
+    return SourceOverrides(kinds=kinds, matches=matches)
 
 
 def apply_kinds(result: ParseResult, overrides: SourceOverrides) -> ParseResult:

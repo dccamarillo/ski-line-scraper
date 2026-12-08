@@ -9,6 +9,7 @@ from typing import TYPE_CHECKING, Protocol
 from ski_line_scraper.cache import SourceCache
 from ski_line_scraper.http import FetchPolicy
 from ski_line_scraper.model import ParseResult
+from ski_line_scraper.overrides import SourceOverrides
 
 if TYPE_CHECKING:
     from ski_line_scraper.fetch import FetchSession
@@ -39,8 +40,12 @@ class Source(Protocol):
         """
         ...
 
-    def parse(self, cache: SourceCache) -> ParseResult:
+    def parse(self, cache: SourceCache, overrides: SourceOverrides) -> ParseResult:
         """Turn this Source's cached raw data into Shapes (plus report notes), offline.
+
+        `overrides` are this Source's entries in the overrides file. Kind overrides are
+        applied by `build` afterwards; a Source uses only those it has a rule for (e.g.
+        match overrides) and reports the stale ones as notes.
 
         Every Shape's `key` must be unique within the Source and stable across builds.
 

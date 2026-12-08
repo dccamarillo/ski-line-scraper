@@ -55,8 +55,18 @@ that win over every automatic rule, keyed by Source and the shape's stable key, 
 dogleg-fb8db722 = "zone"
 ```
 
+Front Range Skimo shapes can also be matched to a route by hand, by route id
+(`<peak page slug>#<route number>`, as shown in the report), or forced to have no match
+with `""` (TOML has no null), which leaves the shape title-only:
+
+```toml
+[front-range-skimo.match]
+"caltopo/e3550f1a-b55d-4fba-8dee-cfaca01dcf2d" = "toll#1"
+"mymaps/znBCC7UUSsGY.kGmvwI_qPfks/4-summit-lake-bowl-850493eb" = ""
+```
+
 Kind overrides work for every Source. The build report lists any override that no longer
-matches a shape. The format is documented in `src/ski_line_scraper/overrides.py`.
+matches a shape, or names a route that no longer exists. The format is documented in `src/ski_line_scraper/overrides.py`.
 
 ## Development
 

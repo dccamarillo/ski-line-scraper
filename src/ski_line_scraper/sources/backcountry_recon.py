@@ -53,6 +53,7 @@ from ski_line_scraper.cache import SourceCache
 from ski_line_scraper.fetch import FetchSession
 from ski_line_scraper.http import FetchPolicy
 from ski_line_scraper.model import Kind, ParseResult, Shape
+from ski_line_scraper.overrides import SourceOverrides
 from ski_line_scraper.sources.backcountry_recon_pages import page_key, page_text, page_url
 
 INDEX_URL = "https://www.backcountryrecon.com/maps/Index.kml"
@@ -113,7 +114,7 @@ class BackcountryRecon:
         for page in dict.fromkeys(p.page for p in placemarks if p.page is not None):
             session.item(page, page_key(page))
 
-    def parse(self, cache: SourceCache) -> ParseResult:
+    def parse(self, cache: SourceCache, overrides: SourceOverrides) -> ParseResult:
         placemarks = _placemarks(ET.fromstring(cache.read(INDEX_KEY)))
         texts = {
             page: page_text(cache.read(page_key(page)))

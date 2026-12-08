@@ -237,19 +237,44 @@ def test_match_overrides_force_a_match_or_no_match_by_shape_key_and_route_id(
 ) -> None:
     summit_lake_bowl = "mymaps/znBCC7UUSsGY.kGmvwI_qPfks/4-summit-lake-bowl-850493eb"
     toll_face = "caltopo/e3550f1a-b55d-4fba-8dee-cfaca01dcf2d"
-    pawnee = "caltopo/7737685b-bdf3-447a-a567-3f49291fc0a3"
-    source = FrontRangeSkimo(
-        match_overrides={summit_lake_bowl: "evans#4", toll_face: None, pawnee: "toll#9"}
+    write_test_config(
+        workdir,
+        f'[front-range-skimo.match]\n"{summit_lake_bowl}" = "evans#4"\n"{toll_face}" = ""\n',
     )
 
-    report = run_build(load_config(workdir / "config.toml"), [source])
+    report = build(workdir)
 
     found = descriptions(workdir)
     assert found["4- Summit Lake Bowl"].startswith("4– Apron Bowl (I D4)\n\n")
+    assert found["4- Summit Lake Bowl"].endswith("\n\nhttps://www.frontrangeskimo.com/evans")
+    assert f"unmatched shape: 4- Summit Lake Bowl [{summit_lake_bowl}]" not in report
+    assert "[evans#4]" not in report
+    # A no-match override leaves even a shape that would match title-only, and reports it.
     assert found["Mount Toll Southeast Face"] == ""
     assert f"unmatched shape: Mount Toll Southeast Face [{toll_face}]" in report
     assert "unmatched route text: Southeast Face [toll#1]" in report
-    assert "[evans#4]" not in report
+
+
+def test_match_overrides_for_a_missing_shape_or_an_unknown_route_are_reported(
+    workdir: Path,
+) -> None:
+    pawnee = "caltopo/7737685b-bdf3-447a-a567-3f49291fc0a3"
+    write_test_config(
+        workdir,
+        "[front-range-skimo.match]\n"
+        f'"{pawnee}" = "toll#9"\n'
+        '"caltopo/gone" = "toll#1"\n'
+        '"mymaps/gone/also-gone" = ""\n',
+    )
+
+    report = build(workdir)
+
     # A route id no page has leaves the shape unmatched, and says so.
-    assert f"match override for [{pawnee}] names unknown route toll#9" in report
-    assert found["Pawnee Couloir"] == ""
+    assert descriptions(workdir)["Pawnee Couloir"] == ""
+    assert f"match override [{pawnee}] = toll#9: names no route" in report
+    assert f"unmatched shape: Pawnee Couloir [{pawnee}]" in report
+    # Shape keys the build no longer produces.
+    assert "match override [caltopo/gone] = toll#1: matches no shape" in report
+    assert 'match override [mymaps/gone/also-gone] = "": matches no shape' in report
+    # The stale override does not consume Toll's route: Mount Toll Southeast Face still has it.
+    assert descriptions(workdir)["Mount Toll Southeast Face"].startswith("1 – Southeast Face\n")

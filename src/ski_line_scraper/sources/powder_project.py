@@ -39,6 +39,7 @@ from ski_line_scraper.cache import SourceCache
 from ski_line_scraper.fetch import FetchSession
 from ski_line_scraper.http import FetchPolicy
 from ski_line_scraper.model import Kind, ParseResult, Shape
+from ski_line_scraper.overrides import SourceOverrides
 from ski_line_scraper.sources.powder_project_pages import page_text
 
 SITE = "https://www.powderproject.com"
@@ -89,7 +90,7 @@ class PowderProject:
             session.item(route_url(route_id), route_key(route_id))
             session.item(page_url, page_key(route_id))
 
-    def parse(self, cache: SourceCache) -> ParseResult:
+    def parse(self, cache: SourceCache, overrides: SourceOverrides) -> ParseResult:
         shapes: list[Shape] = []
         unfetched = pageless = 0
         for route_id, page_url in _routes(lambda _url, key: cache.read(key)):
