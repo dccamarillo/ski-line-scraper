@@ -4,9 +4,19 @@
 # One table per Source (named as in `fetch --refresh <source>`), one sub-table per kind
 # of override, each entry keyed by the shape's stable key. Backcountry Recon keys are
 # "<name slug>-<geometry hash>" and appear in the build report (e.g. "Dogleg
-# [dogleg-fb8db722]"). Overrides that match no shape are listed in the build report.
+# [dogleg-fb8db722]"); Front Range Skimo keys are "caltopo/<id>" or
+# "mymaps/<mid>/<name slug>-<geometry hash>" (quote them: they contain "/"). Overrides
+# that match no shape, or name no route, are listed in the build report.
 #
 # Force a shape's kind (descent, ascent, zone, hazard, trailhead or landmark):
 #
 # [backcountry-recon.kind]
 # dogleg-fb8db722 = "zone"
+#
+# Force a Front Range Skimo shape's route text, by route id "<peak page slug>#<route
+# number>" (as in the report's "unmatched route text: Apron Bowl [evans#4]"), or force
+# no match with "" (the shape stays title-only):
+#
+# [front-range-skimo.match]
+# "mymaps/znBCC7UUSsGY.kGmvwI_qPfks/4-summit-lake-bowl-850493eb" = "evans#4"
+# "caltopo/e3550f1a-b55d-4fba-8dee-cfaca01dcf2d" = ""
