@@ -13,10 +13,11 @@ from pathlib import Path
 from typing import Any
 
 import pytest
+from shapely.geometry import LineString, Polygon
 
 from ski_line_scraper.build import run_build
 from ski_line_scraper.config import load_config
-from ski_line_scraper.sources.backcountry_recon import BackcountryRecon
+from ski_line_scraper.sources.backcountry_recon import BackcountryRecon, shape_key
 from ski_line_scraper.sources.backcountry_recon_pages import page_key, page_url
 from tests.support import write_test_config
 
@@ -43,7 +44,7 @@ def _lonlat(point: tuple[float, float]) -> tuple[float, float]:
     return lon0 + x / m_per_deg_lon, lat0 + y / _M_PER_DEG_LAT
 
 
-@dataclass
+@dataclass(eq=False)
 class Placemark:
     name: str
     coords: list[tuple[float, float]]  # metres from the origin
@@ -434,3 +435,46 @@ def test_an_override_forces_a_shapes_kind_and_style(build_kml: Any) -> None:
         f["properties"] for f in built.features if f["properties"]["title"] == "Narrow"
     )
     assert (narrow_props["fill"], narrow_props["fill-opacity"]) == ("#00AA00", 0.1)
+
+
+def key(placemark: Placemark) -> str:
+    """The placemark's shape key, derived as documented (name slug + geometry hash)."""
+    points = [
+        (float(f"{lon:.7f}"), float(f"{lat:.7f}")) for lon, lat in map(_lonlat, placemark.coords)
+    ]
+    geometry = Polygon(points) if placemark.kind == "Polygon" else LineString(points)
+    return shape_key(placemark.name, geometry)
+
+
+def test_overrides_win_over_every_classification_step(build_kml: Any) -> None:
+    neva = BCR + "/colorado/front-range/mt-neva/"
+    by_colour = rectangle("Cliff Band", 100, 300, at=(0, 0), style="red")
+    by_yellow_line = line("Skin Track", at=(2000, 0), style="yellow")
+    by_unstyled_line = line("N1", at=(4000, 0), link=BCR + "/c/maroon/")
+    by_shared_page = rectangle("Juliet", 300, 600, at=(6000, 0), link=neva)
+    sibling = rectangle("Phoebe", 300, 600, at=(6500, 0), link=neva)
+    by_name = rectangle("East Bowl", 50, 400, at=(8000, 0))
+    by_geometry = rectangle("Broad", 300, 1500, at=(10000, 0))
+    overrides = {
+        by_colour: "descent",
+        by_yellow_line: "hazard",
+        by_unstyled_line: "ascent",
+        by_shared_page: "zone",
+        by_name: "descent",
+        by_geometry: "landmark",
+    }
+    document = kml(list(overrides) + [sibling])
+    entries = "".join(f'"{key(p)}" = "{kind}"\n' for p, kind in overrides.items())
+
+    built = build_kml(document, "[backcountry-recon.kind]\n" + entries)
+
+    assert built.kinds() == {
+        "Cliff Band": "Descent",
+        "Skin Track": "Hazard",
+        "N1": "Ascent",
+        "Juliet": "Zone",
+        "Phoebe": "Descent",
+        "East Bowl": "Descent",
+        "Broad": "Landmark",
+    }
+    assert not any("matches no shape" in note for note in built.notes())
