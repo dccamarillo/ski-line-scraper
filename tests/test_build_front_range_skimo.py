@@ -230,3 +230,26 @@ def test_unmatched_shapes_stay_title_only_and_are_reported_with_unmatched_route_
         " [mymaps/1sAzEWpZ16VuCI2R7O0w_GRF_9BY/1-south-face-fbcbc533]\n"
         "  - unmatched route text: Apron Bowl [evans#4]\n"
     )
+
+
+def test_match_overrides_force_a_match_or_no_match_by_shape_key_and_route_id(
+    workdir: Path,
+) -> None:
+    summit_lake_bowl = "mymaps/znBCC7UUSsGY.kGmvwI_qPfks/4-summit-lake-bowl-850493eb"
+    toll_face = "caltopo/e3550f1a-b55d-4fba-8dee-cfaca01dcf2d"
+    pawnee = "caltopo/7737685b-bdf3-447a-a567-3f49291fc0a3"
+    source = FrontRangeSkimo(
+        match_overrides={summit_lake_bowl: "evans#4", toll_face: None, pawnee: "toll#9"}
+    )
+
+    report = run_build(load_config(workdir / "config.toml"), [source])
+
+    found = descriptions(workdir)
+    assert found["4- Summit Lake Bowl"].startswith("4– Apron Bowl (I D4)\n\n")
+    assert found["Mount Toll Southeast Face"] == ""
+    assert f"unmatched shape: Mount Toll Southeast Face [{toll_face}]" in report
+    assert "unmatched route text: Southeast Face [toll#1]" in report
+    assert "[evans#4]" not in report
+    # A route id no page has leaves the shape unmatched, and says so.
+    assert f"match override for [{pawnee}] names unknown route toll#9" in report
+    assert found["Pawnee Couloir"] == ""
