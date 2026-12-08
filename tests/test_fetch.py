@@ -9,7 +9,7 @@ import pytest
 from ski_line_scraper.build import run_build
 from ski_line_scraper.cache import SourceCache
 from ski_line_scraper.config import load_config
-from ski_line_scraper.fetch import FetchSession, run_fetch
+from ski_line_scraper.fetch import FetchSession, UnknownSourceError, run_fetch
 from ski_line_scraper.http import DeniedPathError, FetchError, FetchPolicy, Response
 from ski_line_scraper.model import ParseResult
 from ski_line_scraper.sources.backcountry_recon import BackcountryRecon
@@ -75,8 +75,8 @@ class ListingSource:
         return ParseResult(shapes=[])
 
 
-def listing(*items: str) -> dict[str, bytes]:
-    responses = {ListingSource.index_url: "\n".join(items).encode()}
+def listing(*items: str, index_url: str = ListingSource.index_url) -> dict[str, bytes]:
+    responses = {index_url: "\n".join(items).encode()}
     responses.update({url: f"body of {url}".encode() for url in items})
     return responses
 
@@ -163,3 +163,50 @@ def test_failed_downloads_are_not_cached(workdir: Path) -> None:
         run_fetch(load_config(workdir / "config.toml"), transport, clock, [ListingSource()])
 
     assert not (workdir / "cache" / "listing" / "items" / "gone").exists()
+
+
+class OtherListingSource(ListingSource):
+    name = "other"
+    index_url = "https://other.example/index.txt"
+
+
+def test_refresh_re_requests_every_cached_item_of_every_source(workdir: Path) -> None:
+    clock = FakeClock()
+    config = load_config(workdir / "config.toml")
+    a, b = "https://listing.example/a", "https://listing.example/b"
+    x = "https://other.example/x"
+    sources = [ListingSource(), OtherListingSource()]
+    published = listing(a, b) | listing(x, index_url=OtherListingSource.index_url)
+    run_fetch(config, FakeTransport(clock, published), clock, sources)
+
+    responses = published | {a: b"updated a"}
+    transport = FakeTransport(clock, responses)
+    run_fetch(config, transport, clock, sources, refresh=True)
+
+    assert transport.urls == [ListingSource.index_url, a, b, OtherListingSource.index_url, x]
+    assert (workdir / "cache" / "listing" / "items" / "a").read_text() == "updated a"
+
+
+def test_refresh_one_source_re_requests_only_that_sources_items(workdir: Path) -> None:
+    clock = FakeClock()
+    config = load_config(workdir / "config.toml")
+    a, x = "https://listing.example/a", "https://other.example/x"
+    sources = [ListingSource(), OtherListingSource()]
+    published = listing(a) | listing(x, index_url=OtherListingSource.index_url)
+    run_fetch(config, FakeTransport(clock, published), clock, sources)
+
+    transport = FakeTransport(clock, published)
+    run_fetch(config, transport, clock, sources, refresh="other")
+
+    assert transport.urls == [ListingSource.index_url, OtherListingSource.index_url, x]
+
+
+def test_refresh_of_an_unknown_source_fails_before_any_request(workdir: Path) -> None:
+    clock = FakeClock()
+    transport = FakeTransport(clock, listing())
+    config = load_config(workdir / "config.toml")
+
+    with pytest.raises(UnknownSourceError, match="'nope'.*listing, other"):
+        run_fetch(config, transport, clock, [ListingSource(), OtherListingSource()], refresh="nope")
+
+    assert transport.urls == []
