@@ -147,9 +147,8 @@ def _kind(props: dict[str, Any]) -> str:
 
 @pytest.fixture
 def build_kml(tmp_path: Path) -> Any:
-    write_test_config(tmp_path)
-
-    def build(document: str) -> Built:
+    def build(document: str, overrides: str | None = None) -> Built:
+        write_test_config(tmp_path, overrides)
         cache = tmp_path / "cache" / "backcountry-recon"
         cache.mkdir(parents=True, exist_ok=True)
         (cache / "Index.kml").write_text(document)
@@ -414,3 +413,24 @@ def test_a_much_larger_zone_named_member_is_the_zone_outline(build_kml: Any) -> 
         "Broken Branch": "Descent",
     }
     assert built.notes() == []
+
+
+def key_of(title: str, built: Built) -> str:
+    """A shape's key, read from its geometry-fallback note in the report."""
+    for note in built.notes():
+        if note.startswith(f"{title} ["):
+            return note.split(" [", 1)[1].split("]", 1)[0]
+    raise AssertionError(f"no note for {title}")
+
+
+def test_an_override_forces_a_shapes_kind_and_style(build_kml: Any) -> None:
+    document = kml([rectangle("Narrow", 100, 300), rectangle("Broad", 300, 1500, at=(2000, 0))])
+    narrow = key_of("Narrow", build_kml(document))
+
+    built = build_kml(document, f'[backcountry-recon.kind]\n"{narrow}" = "zone"\n')
+
+    assert built.kinds() == {"Narrow": "Zone", "Broad": "Zone"}
+    narrow_props = next(
+        f["properties"] for f in built.features if f["properties"]["title"] == "Narrow"
+    )
+    assert (narrow_props["fill"], narrow_props["fill-opacity"]) == ("#00AA00", 0.1)

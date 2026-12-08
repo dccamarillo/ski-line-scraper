@@ -19,6 +19,7 @@ from ski_line_scraper.cache import SourceCache
 from ski_line_scraper.caltopo import feature_collection
 from ski_line_scraper.config import Config
 from ski_line_scraper.model import Kind
+from ski_line_scraper.overrides import apply_kinds
 from ski_line_scraper.sources import Source, all_sources
 
 
@@ -29,7 +30,14 @@ def run_build(config: Config, sources: Sequence[Source] | None = None) -> str:
     """
     sources = all_sources() if sources is None else sources
     parsed = [
-        (source, source.parse(SourceCache(config.cache_dir, source.name))) for source in sources
+        (
+            source,
+            apply_kinds(
+                source.parse(SourceCache(config.cache_dir, source.name)),
+                config.overrides.for_source(source.name),
+            ),
+        )
+        for source in sources
     ]
 
     lines = []
