@@ -51,5 +51,6 @@ class Source(Protocol):
 
 def all_sources() -> list[Source]:
     from ski_line_scraper.sources.backcountry_recon import BackcountryRecon
+    from ski_line_scraper.sources.front_range_skimo import FrontRangeSkimo
 
-    return [BackcountryRecon()]
+    return [BackcountryRecon(), FrontRangeSkimo()]

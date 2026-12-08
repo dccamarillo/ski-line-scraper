@@ -4,7 +4,7 @@ Collects backcountry ski terrain published by third-party **Sources** and turns 
 CalTopo-style GeoJSON, one file per **Region** × **Source**, for importing by hand into a
 CalTopo map (see `GLOSSARY.md` for the vocabulary and `docs/adr/` for decisions).
 
-Sources so far: Backcountry Recon.
+Sources so far: Backcountry Recon, Front Range Skimo.
 
 ## Setup
 

@@ -17,7 +17,9 @@ def test_build_prints_the_report(tmp_path: Path, capsys: pytest.CaptureFixture[s
 
     assert main(["build", "--config", str(config)]) == 0
 
-    assert capsys.readouterr().out == "Colorado / Backcountry Recon: 1 Zone, 1 Hazard, 4 Landmark\n"
+    out = capsys.readouterr().out
+    assert out.startswith("Colorado / Backcountry Recon: 1 Zone, 1 Hazard, 4 Landmark\n")
+    assert "Colorado / Front Range Skimo: 7 Descent, 8 Ascent, 5 Trailhead, 3 Landmark\n" in out
 
 
 def test_build_with_an_empty_cache_tells_you_to_run_fetch(
