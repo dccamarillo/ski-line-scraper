@@ -295,3 +295,18 @@ def test_kind_overrides_apply_to_any_source_and_stale_ones_are_reported(tmp_path
     path = tmp_path / "output" / "colorado" / "stub.geojson"
     hut = by_title(json.loads(path.read_text()))["Hut"]["properties"]
     assert hut["marker-symbol"] == "circle-p"
+
+
+def test_an_override_keeps_matching_its_shape_across_rebuilds_of_the_same_cache(
+    workdir: Path,
+) -> None:
+    first = build(workdir)
+    note = next(line for line in first.splitlines() if line.startswith("  - Dogleg ["))
+    dogleg = note.split("[", 1)[1].split("]", 1)[0]
+    write_test_config(workdir, f'[backcountry-recon.kind]\n"{dogleg}" = "zone"\n')
+
+    for _ in range(2):
+        report = build(workdir)
+
+        assert "matches no shape" not in report
+        assert by_title(colorado_bcr(workdir))["Dogleg"]["properties"]["stroke"] == "#00AA00"
