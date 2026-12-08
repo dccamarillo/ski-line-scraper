@@ -186,3 +186,55 @@ def test_missing_sitemaps_fail_with_a_message_to_run_fetch(workdir: Path) -> Non
 
     with pytest.raises(MissingCacheError, match=r"sitemap-trails-1\.xml.*Run `ski-lines fetch`"):
         build(workdir)
+
+
+def test_descriptions_include_need_to_know_before_the_description(workdir: Path) -> None:
+    # A test Region around Mount Washington, NH, so Central Gully (7000295) is built.
+    (workdir / "mount-washington.geojson").write_text(
+        json.dumps(
+            {
+                "type": "Polygon",
+                "coordinates": [
+                    [[-71.4, 44.2], [-71.2, 44.2], [-71.2, 44.4], [-71.4, 44.4], [-71.4, 44.2]]
+                ],
+            }
+        )
+    )
+    config = workdir / "config.toml"
+    config.write_text(
+        config.read_text()
+        + '\n[regions.mount-washington]\ntitle = "Mount Washington"\n'
+        + 'boundary = "mount-washington.geojson"\n'
+    )
+
+    build(workdir)
+
+    path = workdir / "output" / "mount-washington" / "powder-project.geojson"
+    shapes = shapes_by_title(json.loads(path.read_text()))
+    assert shapes["Central Gully"]["properties"]["description"] == (
+        "Difficulty: Very Difficult\n"
+        "Rating: 4.3 stars (3 votes)\n"
+        "Length: 0.3 mi (0.5 km)\n"
+        "Vert: 0' up (0 m), 898' down (274 m)\n"
+        "High: 5,247' (1,599 m)\n"
+        "Low: 4,349' (1,326 m)\n"
+        "Slope: 52% avg (28°), 64% max (33°)\n"
+        "\n"
+        "Need to Know\n"
+        "This route is typically an ice climbing/ ascent route and extra caution should be "
+        "given on the descent. 1/3 from the bottom, there is an ice bulge that varies greatly "
+        "in size depending on the season that can either be sent or rappelled (50-75ft in "
+        "length and approximately 55 Degrees).\n"
+        "\n"
+        "Description\n"
+        "Skin up Tuckerman Ravine Trail until you meet the Huntington Ravine Fire Road. Take "
+        "the fire road to the Harvard Cabin and continue to Huntington Ravine. Carefully "
+        "ascend the fan of the Ravine up the most prominent line. Hikers right provides "
+        "several islands of safety on the ascent. The gully tops out at the Alpine Garden "
+        "Trail, but due to high winds is sometimes blown out and not skiable from the flats "
+        "of the alpine garden.\n"
+        "\n"
+        "This is a steep and committing ski line and requires the ability to self-arrest.\n"
+        "\n"
+        "https://www.powderproject.com/trail/7000295/central-gully"
+    )
