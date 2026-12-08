@@ -16,6 +16,8 @@ from ski_line_scraper.sources.backcountry_recon import BackcountryRecon
 from tests.support import FIXTURE_CACHE, write_test_config
 
 BCR_INDEX_URL = "https://www.backcountryrecon.com/maps/Index.kml"
+BCR = "https://www.backcountryrecon.com"
+BCR_PAGES = FIXTURE_CACHE / "backcountry-recon" / "pages"
 
 
 class FakeClock:
@@ -90,13 +92,22 @@ def workdir(tmp_path: Path) -> Path:
 def test_fetch_then_build_produces_colorado_backcountry_recon(workdir: Path) -> None:
     clock = FakeClock()
     index_kml = (FIXTURE_CACHE / "backcountry-recon" / "Index.kml").read_bytes()
-    transport = FakeTransport(clock, {BCR_INDEX_URL: index_kml})
+    pages = {
+        f"{BCR}/{path.relative_to(BCR_PAGES).with_suffix('')}/": path.read_bytes()
+        for path in BCR_PAGES.rglob("*.html")
+    }
+    transport = FakeTransport(clock, {BCR_INDEX_URL: index_kml, **pages})
     config = load_config(workdir / "config.toml")
 
     run_fetch(config, transport, clock, [BackcountryRecon()])
     report = run_build(config, [BackcountryRecon()])
 
-    assert transport.urls == [BCR_INDEX_URL]
+    assert transport.urls == [
+        BCR_INDEX_URL,
+        f"{BCR}/colorado/loveland-pass/dogleg/",
+        f"{BCR}/colorado/elk-mountains/aspen/maroon-bowl/",
+        f"{BCR}/wyoming/snake-river-range/teton-pass-south/avalanche-bowl/",
+    ]
     assert (workdir / "cache" / "backcountry-recon" / "Index.kml").read_bytes() == index_kml
     assert report.splitlines()[0] == "Colorado / Backcountry Recon: 2 Descent, 1 Hazard, 3 Landmark"
 
@@ -210,3 +221,43 @@ def test_refresh_of_an_unknown_source_fails_before_any_request(workdir: Path) ->
         run_fetch(config, transport, clock, [ListingSource(), OtherListingSource()], refresh="nope")
 
     assert transport.urls == []
+
+
+def bcr_index(*links: str) -> bytes:
+    """A minimal Index.kml: one point placemark per link ("" for no description)."""
+    placemarks = "".join(
+        f"<Placemark><name>P{n}</name>"
+        + (
+            f'<description><![CDATA[<a href="{link}">- More Info -</a>]]></description>'
+            if link
+            else ""
+        )
+        + "<Point><coordinates>-105.9,39.6,0</coordinates></Point></Placemark>"
+        for n, link in enumerate(links)
+    )
+    return (
+        f'<kml xmlns="http://www.opengis.net/kml/2.2"><Document>{placemarks}</Document></kml>'
+    ).encode()
+
+
+def test_backcountry_recon_zone_pages_are_fetched_once_each_politely(workdir: Path) -> None:
+    clock = FakeClock()
+    config = load_config(workdir / "config.toml")
+    neva = f"{BCR}/colorado/front-range/mt-neva/"
+    juliet_link = "http://www.backcountryrecon.com/colorado/front-range/mt-neva/"
+    desdemona_link = "https://www.backcountryrecon.com/colorado/front-range/mt-neva"
+    dumps = f"{BCR}/colorado/front-range/loveland-pass/mine-dumps/"
+    index = bcr_index(juliet_link, "", desdemona_link, dumps)
+    responses = {BCR_INDEX_URL: index, neva: b"<p>neva</p>", dumps: b"<p>dumps</p>"}
+
+    first = FakeTransport(clock, responses)
+    run_fetch(config, first, clock, [BackcountryRecon()])
+    second = FakeTransport(clock, responses)
+    run_fetch(config, second, clock, [BackcountryRecon()])
+
+    assert first.urls == [BCR_INDEX_URL, neva, dumps]
+    assert [r.at for r in first.log] == [1000.0, 1005.0, 1010.0]
+    assert second.urls == [BCR_INDEX_URL]
+    cached = workdir / "cache" / "backcountry-recon" / "pages" / "colorado" / "front-range"
+    assert (cached / "mt-neva.html").read_bytes() == b"<p>neva</p>"
+    assert (cached / "loveland-pass" / "mine-dumps.html").read_bytes() == b"<p>dumps</p>"

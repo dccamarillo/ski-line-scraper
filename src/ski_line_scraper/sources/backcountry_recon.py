@@ -2,6 +2,11 @@
 
 Cache keys:
     Index.kml   https://www.backcountryrecon.com/maps/Index.kml (index, re-fetched every run)
+    pages/...   each Zone page linked from Index.kml (items, fetched once); see
+                `backcountry_recon_pages` for the key and the page text
+
+A shape whose placemark links a Zone page gets that page's text as its description and
+the page as its url; other shapes get neither (title only).
 
 Classification. Colour is a polygon's fill (PolyStyle), or a line's stroke (LineStyle)
 since lines have no fill.
@@ -18,8 +23,9 @@ since lines have no fill.
      narrower than 200 m and at least 4 times as long as wide; otherwise Zone. Each of
      these is listed in the build report.
 
-Page links (the description's "More Info" href) are normalised: http and https, and a
-trailing slash, don't matter; and links with the same slug (last path segment) whose
+Page links (the description's "More Info" href) are normalised by
+`backcountry_recon_pages.page_url`: http and https, the www host, and a trailing slash
+don't matter; and links with the same slug (last path segment) whose
 shapes are within 3 km of each other are one page (old-style paths), named by the
 longest path.
 
@@ -38,7 +44,6 @@ import warnings
 import xml.etree.ElementTree as ET
 from dataclasses import dataclass, replace
 from enum import Enum, auto
-from urllib.parse import urlsplit
 
 import shapely
 from shapely.geometry import LineString, Point, Polygon
@@ -48,6 +53,7 @@ from ski_line_scraper.cache import SourceCache
 from ski_line_scraper.fetch import FetchSession
 from ski_line_scraper.http import FetchPolicy
 from ski_line_scraper.model import Kind, ParseResult, Shape
+from ski_line_scraper.sources.backcountry_recon_pages import page_key, page_text, page_url
 
 INDEX_URL = "https://www.backcountryrecon.com/maps/Index.kml"
 INDEX_KEY = "Index.kml"
@@ -102,20 +108,18 @@ class BackcountryRecon:
     policy = FetchPolicy(min_gap=5.0)
 
     def fetch(self, session: FetchSession) -> None:
-        session.index(INDEX_URL, INDEX_KEY)
+        placemarks = _placemarks(ET.fromstring(session.index(INDEX_URL, INDEX_KEY)))
+        # One request per page, under its merged (canonical) URL; see the module docstring.
+        for page in dict.fromkeys(p.page for p in placemarks if p.page is not None):
+            session.item(page, page_key(page))
 
     def parse(self, cache: SourceCache) -> ParseResult:
-        root = ET.fromstring(cache.read(INDEX_KEY))
-        styles = _Styles(root)
-        placemarks = []
-        seen: set[str] = set()
-        for element in root.iter(f"{{{_NS['k']}}}Placemark"):
-            placemark = _parse_placemark(element, styles)
-            # The same placemark often sits in two folders: keep the first.
-            if placemark is not None and placemark.key not in seen:
-                seen.add(placemark.key)
-                placemarks.append(placemark)
-        return _classify(_merge_old_paths(placemarks))
+        placemarks = _placemarks(ET.fromstring(cache.read(INDEX_KEY)))
+        texts = {
+            page: page_text(cache.read(page_key(page)))
+            for page in dict.fromkeys(p.page for p in placemarks if p.page is not None)
+        }
+        return _classify(placemarks, texts)
 
 
 def shape_key(name: str, geometry: BaseGeometry) -> str:
@@ -125,16 +129,31 @@ def shape_key(name: str, geometry: BaseGeometry) -> str:
     return f"{slug}-{hashlib.sha1(wkt.encode()).hexdigest()[:8]}"
 
 
+def _placemarks(root: ET.Element) -> list["_Placemark"]:
+    """Index.kml's placemarks without duplicates, each page link merged to one URL per page."""
+    styles = _Styles(root)
+    placemarks = []
+    seen: set[str] = set()
+    for element in root.iter(f"{{{_NS['k']}}}Placemark"):
+        placemark = _parse_placemark(element, styles)
+        # The same placemark often sits in two folders: keep the first.
+        if placemark is not None and placemark.key not in seen:
+            seen.add(placemark.key)
+            placemarks.append(placemark)
+    return _merge_old_paths(placemarks)
+
+
 @dataclass(frozen=True)
 class _Placemark:
     title: str
     geometry: BaseGeometry
     key: str
     colour: _Colour
-    page: str | None  # the "More Info" page link, normalised (see _page_url)
+    page: str | None  # the "More Info" page link, normalised (see `page_url`)
 
 
-def _classify(placemarks: list[_Placemark]) -> ParseResult:
+def _classify(placemarks: list[_Placemark], texts: dict[str, str]) -> ParseResult:
+    """Kinds per the module docstring; `texts` holds each linked page's text."""
     shared = _shared_pages(placemarks)
     outlines = {_zone_outline(members) for members in shared.values()} - {None}
     shapes = []
@@ -158,7 +177,11 @@ def _classify(placemarks: list[_Placemark]) -> ParseResult:
                 f"{placemark.title} [{placemark.key}]: {kind.label} by geometry "
                 f"(width {width:.0f} m, elongation {elongation:.1f})"
             )
-        shapes.append(Shape(kind, placemark.title, placemark.geometry, placemark.key))
+        page = placemark.page
+        description = texts[page] if page is not None else ""
+        shapes.append(
+            Shape(kind, placemark.title, placemark.geometry, placemark.key, description, page)
+        )
     return ParseResult(shapes=shapes, notes=notes)
 
 
@@ -299,16 +322,7 @@ def _parse_placemark(placemark: ET.Element, styles: "_Styles") -> _Placemark | N
     else:
         return None
     description = placemark.findtext("k:description", default="", namespaces=_NS)
-    link = re.search(r'href="([^"]+)"', description)
-    return _Placemark(
-        title, geometry, shape_key(title, geometry), colour, _page_url(link[1]) if link else None
-    )
-
-
-def _page_url(link: str) -> str:
-    """http and https, and a trailing slash or not, are the same page."""
-    parts = urlsplit(link.strip())
-    return f"https://{parts.netloc.lower()}{parts.path.rstrip('/')}/"
+    return _Placemark(title, geometry, shape_key(title, geometry), colour, page_url(description))
 
 
 def _coords(el: ET.Element) -> list[tuple[float, float]]:

@@ -216,3 +216,58 @@ def test_backcountry_recon_keys_are_name_slug_and_geometry_hash(workdir: Path) -
     for key in keys:
         slug, digest = key.rsplit("-", 1)
         assert slug and len(digest) == 8 and int(digest, 16) >= 0
+
+
+def test_shapes_linking_a_zone_page_carry_its_full_text_then_the_page_url(
+    workdir: Path,
+) -> None:
+    build(workdir)
+
+    shapes = by_title(colorado_bcr(workdir))
+    assert shapes["Dogleg"]["properties"]["description"] == (
+        "This steep W-SW facing couloir can be accessed by climbing the chute or by hiking up "
+        "the ridge from the road. This is a frequent avalanche path.\n"
+        "\n"
+        "It\u2019s a short run that ends at the road & the switchback.\n"
+        "\n"
+        "Trailheads:\n"
+        "- Loveland Pass Switchback: This is the hitchhiking spot for runs on the North side "
+        "of Loveland Pass\n"
+        "- Loveland Pass Summit *(Winter Only)\n"
+        "\n"
+        "https://www.backcountryrecon.com/colorado/loveland-pass/dogleg/"
+    )
+    assert shapes["N1"]["properties"]["description"] == (
+        "Maroon Bowl is accessed from the gates along the hike to Highland Bowl. It ranges from "
+        "North facing to West. Avalanche danger is extreme. It all funnels into one big terrain "
+        "trap. Exit to the North along the road.\n"
+        "\n"
+        "Trailheads:\n"
+        "- T-Lazy-7: This is the Winter Closure for Maroon Creek Rd\n"
+        "\n"
+        "https://www.backcountryrecon.com/colorado/elk-mountains/aspen/maroon-bowl/"
+    )
+
+
+def test_shapes_without_a_zone_page_link_have_a_title_only_description(workdir: Path) -> None:
+    build(workdir)
+
+    shapes = by_title(colorado_bcr(workdir))
+    # Cliff Band has placemark text but no "More Info" link; Bridge has no description.
+    for title in ("Cliff Band", "Herman Gulch Shuttle Parking", "Bridge", "Benchmark"):
+        assert shapes[title]["properties"]["description"] == "", title
+
+
+def test_missing_zone_page_fails_with_a_message_to_run_fetch(workdir: Path) -> None:
+    (
+        workdir
+        / "cache"
+        / "backcountry-recon"
+        / "pages"
+        / "colorado"
+        / "loveland-pass"
+        / "dogleg.html"
+    ).unlink()
+
+    with pytest.raises(MissingCacheError, match=r"dogleg\.html"):
+        build(workdir)
