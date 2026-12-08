@@ -24,6 +24,7 @@ Routes listed in the sitemaps but not fetched yet are left out and counted in th
 import json
 import re
 import xml.etree.ElementTree as ET
+from collections.abc import Callable
 from typing import Any
 
 from shapely.geometry import Point, shape
@@ -74,12 +75,13 @@ class PowderProject:
     )
 
     def fetch(self, session: FetchSession) -> None:
-        raise NotImplementedError
+        for route_id, _ in _routes(session.index):
+            session.item(route_url(route_id), route_key(route_id))
 
     def parse(self, cache: SourceCache) -> ParseResult:
         shapes: list[Shape] = []
         unfetched = 0
-        for route_id, page_url in _routes(cache):
+        for route_id, page_url in _routes(lambda _url, key: cache.read(key)):
             if not cache.has(route_key(route_id)):
                 unfetched += 1
                 continue
@@ -94,12 +96,15 @@ class PowderProject:
         return ParseResult(shapes=shapes, notes=notes)
 
 
-def _routes(cache: SourceCache) -> list[tuple[str, str]]:
-    """(route id, page URL) for every route in the trails sitemaps, in sitemap order."""
+def _routes(read: Callable[[str, str], bytes]) -> list[tuple[str, str]]:
+    """(route id, page URL) for every route in the trails sitemaps, in sitemap order.
+
+    `read(url, key)` returns the body of the sitemap at `url`, cached under `key`.
+    """
     routes: dict[str, str] = {}
-    for sitemap in _locs(cache.read(SITEMAP_KEY)):
+    for sitemap in _locs(read(SITEMAP_URL, SITEMAP_KEY)):
         if match := _TRAILS_SITEMAP.search(sitemap):
-            for page in _locs(cache.read(match.group(1))):
+            for page in _locs(read(sitemap, match.group(1))):
                 if (route := _ROUTE_PAGE.search(page)) and route.group(1) not in routes:
                     routes[route.group(1)] = page
     return list(routes.items())
