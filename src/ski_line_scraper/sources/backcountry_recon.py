@@ -16,8 +16,11 @@ are duplicates: only the first is kept.
 """
 
 import hashlib
+import math
 import re
+import warnings
 import xml.etree.ElementTree as ET
+from dataclasses import dataclass
 from enum import Enum, auto
 
 import shapely
@@ -45,9 +48,16 @@ class _Colour(Enum):
 _KIND_BY_COLOUR = {
     _Colour.RED: Kind.HAZARD,
     _Colour.YELLOW: Kind.LANDMARK,
-    _Colour.BLUE: Kind.ZONE,
     _Colour.OTHER: Kind.LANDMARK,
 }
+
+# Geometry fallback: a skiable shape is a Descent if its minimum rotated rectangle is
+# narrower than _DESCENT_MAX_WIDTH metres, or narrower than _ELONGATED_DESCENT_MAX_WIDTH
+# and at least _DESCENT_MIN_ELONGATION times as long as it is wide; otherwise a Zone.
+_DESCENT_MAX_WIDTH = 120.0
+_ELONGATED_DESCENT_MAX_WIDTH = 200.0
+_DESCENT_MIN_ELONGATION = 4.0
+_EARTH_RADIUS = 6_371_000.0
 
 
 class BackcountryRecon:
@@ -62,15 +72,15 @@ class BackcountryRecon:
     def parse(self, cache: SourceCache) -> ParseResult:
         root = ET.fromstring(cache.read(INDEX_KEY))
         styles = _Styles(root)
-        shapes = []
+        placemarks = []
         seen: set[str] = set()
-        for placemark in root.iter(f"{{{_NS['k']}}}Placemark"):
-            shape = _parse_placemark(placemark, styles)
+        for element in root.iter(f"{{{_NS['k']}}}Placemark"):
+            placemark = _parse_placemark(element, styles)
             # The same placemark often sits in two folders: keep the first.
-            if shape is not None and shape.key not in seen:
-                seen.add(shape.key)
-                shapes.append(shape)
-        return ParseResult(shapes=shapes)
+            if placemark is not None and placemark.key not in seen:
+                seen.add(placemark.key)
+                placemarks.append(placemark)
+        return _classify(placemarks)
 
 
 def shape_key(name: str, geometry: BaseGeometry) -> str:
@@ -80,7 +90,59 @@ def shape_key(name: str, geometry: BaseGeometry) -> str:
     return f"{slug}-{hashlib.sha1(wkt.encode()).hexdigest()[:8]}"
 
 
-def _parse_placemark(placemark: ET.Element, styles: "_Styles") -> Shape | None:
+@dataclass(frozen=True)
+class _Placemark:
+    title: str
+    geometry: BaseGeometry
+    key: str
+    colour: _Colour
+
+
+def _classify(placemarks: list[_Placemark]) -> ParseResult:
+    shapes = []
+    notes = []
+    for placemark in placemarks:
+        if placemark.colour is _Colour.BLUE:
+            width, elongation = _width_and_elongation(placemark.geometry)
+            kind = Kind.DESCENT if _is_narrow(width, elongation) else Kind.ZONE
+            notes.append(
+                f"{placemark.title} [{placemark.key}]: {kind.label} by geometry "
+                f"(width {width:.0f} m, elongation {elongation:.1f})"
+            )
+        else:
+            kind = _KIND_BY_COLOUR[placemark.colour]
+        shapes.append(Shape(kind, placemark.title, placemark.geometry, placemark.key))
+    return ParseResult(shapes=shapes, notes=notes)
+
+
+def _is_narrow(width: float, elongation: float) -> bool:
+    return width < _DESCENT_MAX_WIDTH or (
+        width < _ELONGATED_DESCENT_MAX_WIDTH and elongation >= _DESCENT_MIN_ELONGATION
+    )
+
+
+def _width_and_elongation(geometry: BaseGeometry) -> tuple[float, float]:
+    """The short side in metres of the minimum rotated rectangle, and long side / short side.
+
+    Uses a local equirectangular projection about the shape's centroid, which is accurate
+    to well under 1% over the few kilometres a shape spans.
+    """
+    centre = geometry.centroid
+    metres_per_degree = math.radians(1) * _EARTH_RADIUS
+    scale = (metres_per_degree * math.cos(math.radians(centre.y)), metres_per_degree)
+    local = shapely.transform(geometry, lambda xy: (xy - (centre.x, centre.y)) * scale)
+    with warnings.catch_warnings():
+        # GEOS's rotating calipers divide by zero on axis-aligned edges; the result is fine.
+        warnings.simplefilter("ignore", RuntimeWarning)
+        rectangle = shapely.minimum_rotated_rectangle(local)
+    if not isinstance(rectangle, Polygon):  # a straight line or a point
+        return 0.0, math.inf
+    corners = rectangle.exterior.coords
+    width, length = sorted((math.dist(corners[0], corners[1]), math.dist(corners[1], corners[2])))
+    return width, (length / width if width else math.inf)
+
+
+def _parse_placemark(placemark: ET.Element, styles: "_Styles") -> _Placemark | None:
     title = (placemark.findtext("k:name", default="", namespaces=_NS)).strip()
     style_id = placemark.findtext("k:styleUrl", default="", namespaces=_NS).lstrip("#")
     if (el := placemark.find("k:Polygon", _NS)) is not None:
@@ -94,12 +156,7 @@ def _parse_placemark(placemark: ET.Element, styles: "_Styles") -> Shape | None:
         colour = _Colour.OTHER
     else:
         return None
-    return Shape(
-        kind=_KIND_BY_COLOUR[colour],
-        title=title,
-        geometry=geometry,
-        key=shape_key(title, geometry),
-    )
+    return _Placemark(title, geometry, shape_key(title, geometry), colour)
 
 
 def _coords(el: ET.Element) -> list[tuple[float, float]]:

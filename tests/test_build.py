@@ -102,9 +102,14 @@ def test_classifies_by_fill_colour_and_styles_by_kind(workdir: Path) -> None:
     build(workdir)
 
     shapes = by_title(colorado_bcr(workdir))
-    zone = shapes["Dogleg"]["properties"]  # blue fill
-    assert zone["class"] == "Shape"
-    assert (zone["stroke"], zone["fill"], zone["fill-opacity"]) == ("#00AA00", "#00AA00", 0.1)
+    descent = shapes["Dogleg"]["properties"]  # blue fill, a 70 m wide couloir
+    assert descent["class"] == "Shape"
+    assert (descent["stroke"], descent["stroke-width"], descent["pattern"]) == (
+        "#FF0000",
+        3,
+        "solid",
+    )
+    assert "fill" not in descent
     hazard = shapes["Cliff Band"]["properties"]  # red fill
     assert (hazard["stroke"], hazard["fill"], hazard["fill-opacity"]) == ("#CC0000", "#CC0000", 0.3)
     parking = shapes["Herman Gulch Shuttle Parking"]["properties"]  # yellow fill
@@ -145,9 +150,8 @@ def test_keeps_the_geometry_the_source_drew(workdir: Path) -> None:
 def test_report_counts_each_kind_per_region_and_source(workdir: Path) -> None:
     report = build(workdir)
 
-    expected = "Colorado / Backcountry Recon: 1 Zone, 1 Hazard, 4 Landmark\n"
-    assert report == expected
-    assert (workdir / "output" / "report.txt").read_text() == expected
+    assert report.splitlines()[0] == "Colorado / Backcountry Recon: 1 Descent, 1 Hazard, 4 Landmark"
+    assert (workdir / "output" / "report.txt").read_text() == report
 
 
 def test_missing_cache_fails_with_a_message_to_run_fetch(workdir: Path) -> None:

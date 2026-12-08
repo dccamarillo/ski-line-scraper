@@ -98,7 +98,7 @@ def test_fetch_then_build_produces_colorado_backcountry_recon(workdir: Path) -> 
 
     assert transport.urls == [BCR_INDEX_URL]
     assert (workdir / "cache" / "backcountry-recon" / "Index.kml").read_bytes() == index_kml
-    assert report == "Colorado / Backcountry Recon: 1 Zone, 1 Hazard, 4 Landmark\n"
+    assert report.splitlines()[0] == "Colorado / Backcountry Recon: 1 Descent, 1 Hazard, 4 Landmark"
 
 
 def test_requests_carry_a_browser_user_agent(workdir: Path) -> None:

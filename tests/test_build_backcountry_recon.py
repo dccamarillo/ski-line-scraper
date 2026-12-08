@@ -168,3 +168,48 @@ def test_a_placemark_in_two_folders_appears_once(build_kml: Any) -> None:
     built = build_kml(kml([basin], [basin, other]))
 
     assert [f["properties"]["title"] for f in built.features] == ["Geneva Basin"] * 2
+
+
+def test_skiable_shapes_without_other_clues_are_classified_by_width_and_elongation(
+    build_kml: Any,
+) -> None:
+    built = build_kml(
+        kml(
+            [
+                rectangle("Narrow", 100, 300, at=(0, 0)),
+                rectangle("Wide but long", 150, 700, at=(2000, 0)),
+                rectangle("Wide and stubby", 150, 450, at=(4000, 0)),
+                rectangle("Broad", 300, 1500, at=(6000, 0)),
+                # Its bounding box is ~600 m square; its rotated rectangle is 60 m wide.
+                rectangle("Diagonal strip", 60, 800, at=(8000, 0), angle=45),
+            ]
+        )
+    )
+
+    assert built.kinds() == {
+        "Narrow": "Descent",
+        "Wide but long": "Descent",
+        "Wide and stubby": "Zone",
+        "Broad": "Zone",
+        "Diagonal strip": "Descent",
+    }
+
+
+def test_report_lists_every_shape_decided_by_geometry(build_kml: Any) -> None:
+    built = build_kml(
+        kml(
+            [
+                rectangle("Narrow", 100, 300, at=(0, 0)),
+                rectangle("Broad", 300, 1500, at=(2000, 0)),
+                rectangle("Hazard", 100, 300, at=(4000, 0), style="red"),
+            ]
+        )
+    )
+
+    notes = built.report.split("Backcountry Recon:\n", 1)[1].splitlines()
+    assert len(notes) == 2
+    narrow, broad = notes
+    assert narrow.startswith("  - Narrow [narrow-") and "Descent by geometry" in narrow
+    assert "width 100 m" in narrow and "elongation 3.0" in narrow
+    assert broad.startswith("  - Broad [broad-") and "Zone by geometry" in broad
+    assert "width 300 m" in broad and "elongation 5.0" in broad
