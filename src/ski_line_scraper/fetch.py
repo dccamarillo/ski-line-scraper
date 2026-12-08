@@ -19,6 +19,10 @@ from ski_line_scraper.sources import Source, all_sources
 log = logging.getLogger(__name__)
 
 
+class UnknownSourceError(Exception):
+    """`fetch --refresh <source>` named a Source that does not exist."""
+
+
 class FetchSession:
     """What a Source's `fetch` step uses to download, scoped to that Source."""
 
@@ -68,8 +72,12 @@ def run_fetch(
     `refresh` re-downloads cached items too: `True` for every Source, or a Source name
     for that Source only.
     """
+    sources = all_sources() if sources is None else sources
+    names = [source.name for source in sources]
+    if isinstance(refresh, str) and refresh not in names:
+        raise UnknownSourceError(f"unknown Source {refresh!r}; known Sources: {', '.join(names)}")
     client = PoliteClient(transport, clock)
-    for source in all_sources() if sources is None else sources:
+    for source in sources:
         cache = SourceCache(config.cache_dir, source.name)
         refreshing = refresh is True or refresh == source.name
         source.fetch(FetchSession(source.name, source.policy, client, cache, refreshing))

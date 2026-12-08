@@ -9,7 +9,7 @@ import pytest
 from ski_line_scraper.build import run_build
 from ski_line_scraper.cache import SourceCache
 from ski_line_scraper.config import load_config
-from ski_line_scraper.fetch import FetchSession, run_fetch
+from ski_line_scraper.fetch import FetchSession, UnknownSourceError, run_fetch
 from ski_line_scraper.http import DeniedPathError, FetchError, FetchPolicy, Response
 from ski_line_scraper.model import ParseResult
 from ski_line_scraper.sources.backcountry_recon import BackcountryRecon
@@ -199,3 +199,14 @@ def test_refresh_one_source_re_requests_only_that_sources_items(workdir: Path) -
     run_fetch(config, transport, clock, sources, refresh="other")
 
     assert transport.urls == [ListingSource.index_url, OtherListingSource.index_url, x]
+
+
+def test_refresh_of_an_unknown_source_fails_before_any_request(workdir: Path) -> None:
+    clock = FakeClock()
+    transport = FakeTransport(clock, listing())
+    config = load_config(workdir / "config.toml")
+
+    with pytest.raises(UnknownSourceError, match="'nope'.*listing, other"):
+        run_fetch(config, transport, clock, [ListingSource(), OtherListingSource()], refresh="nope")
+
+    assert transport.urls == []
