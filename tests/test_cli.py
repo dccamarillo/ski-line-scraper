@@ -23,6 +23,9 @@ def test_build_prints_the_report(tmp_path: Path, capsys: pytest.CaptureFixture[s
         "Colorado / Backcountry Recon: 2 Descent, 1 Hazard, 3 Landmark\n"
         "Colorado / Powder Project: 1 Descent, 1 Ascent, 2 Trailhead\n"
         "Colorado / Front Range Skimo: 7 Descent, 8 Ascent, 5 Trailhead, 3 Landmark\n"
+        "\n"
+        "Backcountry Recon:\n"
+        "  - Dogleg [dogleg-fb8db722]: Descent by geometry (width 96 m, elongation 7.9)\n"
     )
 
 

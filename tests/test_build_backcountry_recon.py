@@ -15,6 +15,7 @@ import pytest
 
 from ski_line_scraper.build import run_build
 from ski_line_scraper.config import load_config
+from ski_line_scraper.sources.backcountry_recon import BackcountryRecon
 from tests.support import write_test_config
 
 # KML colours are aabbggrr.
@@ -150,7 +151,7 @@ def build_kml(tmp_path: Path) -> Any:
         cache = tmp_path / "cache" / "backcountry-recon"
         cache.mkdir(parents=True, exist_ok=True)
         (cache / "Index.kml").write_text(document)
-        report = run_build(load_config(tmp_path / "config.toml"))
+        report = run_build(load_config(tmp_path / "config.toml"), [BackcountryRecon()])
         path = tmp_path / "output" / "colorado" / "backcountry-recon.geojson"
         features = [
             f
