@@ -185,3 +185,17 @@ def test_refresh_re_requests_every_cached_item_of_every_source(workdir: Path) ->
 
     assert transport.urls == [ListingSource.index_url, a, b, OtherListingSource.index_url, x]
     assert (workdir / "cache" / "listing" / "items" / "a").read_text() == "updated a"
+
+
+def test_refresh_one_source_re_requests_only_that_sources_items(workdir: Path) -> None:
+    clock = FakeClock()
+    config = load_config(workdir / "config.toml")
+    a, x = "https://listing.example/a", "https://other.example/x"
+    sources = [ListingSource(), OtherListingSource()]
+    published = listing(a) | listing(x, index_url=OtherListingSource.index_url)
+    run_fetch(config, FakeTransport(clock, published), clock, sources)
+
+    transport = FakeTransport(clock, published)
+    run_fetch(config, transport, clock, sources, refresh="other")
+
+    assert transport.urls == [ListingSource.index_url, OtherListingSource.index_url, x]

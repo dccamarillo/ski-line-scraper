@@ -61,10 +61,15 @@ def run_fetch(
     transport: Transport,
     clock: Clock,
     sources: Sequence[Source] | None = None,
-    refresh: bool = False,
+    refresh: bool | str = False,
 ) -> None:
-    """Fetch every Source. `refresh=True` re-downloads cached items too."""
+    """Fetch every Source.
+
+    `refresh` re-downloads cached items too: `True` for every Source, or a Source name
+    for that Source only.
+    """
     client = PoliteClient(transport, clock)
     for source in all_sources() if sources is None else sources:
         cache = SourceCache(config.cache_dir, source.name)
-        source.fetch(FetchSession(source.name, source.policy, client, cache, refresh))
+        refreshing = refresh is True or refresh == source.name
+        source.fetch(FetchSession(source.name, source.policy, client, cache, refreshing))
