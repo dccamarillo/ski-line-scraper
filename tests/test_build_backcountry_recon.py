@@ -7,6 +7,7 @@ rectangles of a given size in metres, placed near Loveland Pass, Colorado.
 
 import json
 import math
+import re
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
@@ -16,6 +17,7 @@ import pytest
 from ski_line_scraper.build import run_build
 from ski_line_scraper.config import load_config
 from ski_line_scraper.sources.backcountry_recon import BackcountryRecon
+from ski_line_scraper.sources.backcountry_recon_pages import page_key, page_url
 from tests.support import write_test_config
 
 # KML colours are aabbggrr.
@@ -151,6 +153,12 @@ def build_kml(tmp_path: Path) -> Any:
         cache = tmp_path / "cache" / "backcountry-recon"
         cache.mkdir(parents=True, exist_ok=True)
         (cache / "Index.kml").write_text(document)
+        # An empty Zone page for every linked page, as if fetched.
+        for href in re.findall(r'href="[^"]+"', document):
+            if url := page_url(href):
+                page = cache / page_key(url)
+                page.parent.mkdir(parents=True, exist_ok=True)
+                page.write_text("")
         report = run_build(load_config(tmp_path / "config.toml"), [BackcountryRecon()])
         path = tmp_path / "output" / "colorado" / "backcountry-recon.geojson"
         features = [

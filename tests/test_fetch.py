@@ -261,3 +261,16 @@ def test_backcountry_recon_zone_pages_are_fetched_once_each_politely(workdir: Pa
     cached = workdir / "cache" / "backcountry-recon" / "pages" / "colorado" / "front-range"
     assert (cached / "mt-neva.html").read_bytes() == b"<p>neva</p>"
     assert (cached / "loveland-pass" / "mine-dumps.html").read_bytes() == b"<p>dumps</p>"
+
+
+def test_backcountry_recon_old_style_links_fetch_the_full_path_page_once(workdir: Path) -> None:
+    clock = FakeClock()
+    config = load_config(workdir / "config.toml")
+    full = f"{BCR}/colorado/elk-mountains/aspen/maroon-bowl/"
+    old = f"{BCR}/colorado/aspen/maroon-bowl/"
+    responses = {BCR_INDEX_URL: bcr_index(old, full), full: b"<p>maroon</p>"}
+
+    transport = FakeTransport(clock, responses)
+    run_fetch(config, transport, clock, [BackcountryRecon()])
+
+    assert transport.urls == [BCR_INDEX_URL, full]
