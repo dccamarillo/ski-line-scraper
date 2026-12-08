@@ -270,3 +270,45 @@ def test_name_keywords_decide_before_geometry(build_kml: Any) -> None:
         "Mainline": "Zone",
     }
     assert [note.split(" [")[0] for note in built.notes()] == ["Mainline"]
+
+
+def test_unstyled_lines_with_a_page_link_are_descents(build_kml: Any) -> None:
+    maroon = "http://www.backcountryrecon.com/colorado/elk-mountains/aspen/maroon-bowl/"
+    built = build_kml(
+        kml(
+            [
+                line("N1", at=(0, 0), link=maroon),
+                line("Green Trees", at=(100, 0), style="plain", link=maroon),
+                line("Silver Streak", at=(2000, 0)),  # a ski-area trail name, no link
+            ]
+        )
+    )
+
+    assert built.kinds() == {
+        "N1": "Descent",
+        "Green Trees": "Descent",
+        "Silver Streak": "Landmark",
+    }
+    assert built.notes() == []
+
+
+def test_yellow_ascent_route_lines_are_ascents(build_kml: Any) -> None:
+    built = build_kml(
+        kml(
+            [
+                line("Approximate Ascent Route", at=(0, 0), style="yellow"),
+                line("Skin Track", at=(200, 0), style="yellow"),
+                line("Approach from Eldora", at=(400, 0), style="yellow"),
+                line("Bridge", at=(600, 0), style="yellow"),
+                rectangle("Ascent Parking", 30, 60, at=(800, 0), style="yellow"),
+            ]
+        )
+    )
+
+    assert built.kinds() == {
+        "Approximate Ascent Route": "Ascent",
+        "Skin Track": "Ascent",
+        "Approach from Eldora": "Ascent",
+        "Bridge": "Landmark",
+        "Ascent Parking": "Landmark",
+    }

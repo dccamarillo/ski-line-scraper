@@ -57,6 +57,9 @@ _ZONE_WORD = re.compile(
     r"bowls?|faces?|ridges?|trees|glades?|basins?|cirques?|slopes?|flanks?|headwalls?|woods|zone"
 )
 
+# A yellow line is an Ascent if its title has one of these words.
+_ASCENT_WORD = re.compile(r"\b(ascent|approach|skin|uptrack|bootpack|boot pack)\b", re.I)
+
 # Geometry fallback: a skiable shape is a Descent if its minimum rotated rectangle is
 # narrower than _DESCENT_MAX_WIDTH metres, or narrower than _ELONGATED_DESCENT_MAX_WIDTH
 # and at least _DESCENT_MIN_ELONGATION times as long as it is wide; otherwise a Zone.
@@ -102,13 +105,23 @@ class _Placemark:
     geometry: BaseGeometry
     key: str
     colour: _Colour
+    link: str | None  # the "More Info" page link in the description, as written
 
 
 def _classify(placemarks: list[_Placemark]) -> ParseResult:
     shapes = []
     notes = []
     for placemark in placemarks:
-        if placemark.colour is _Colour.BLUE and (named := _kind_by_name(placemark.title)):
+        if placemark.colour is _Colour.YELLOW and isinstance(placemark.geometry, LineString):
+            is_ascent = _ASCENT_WORD.search(placemark.title)
+            kind = Kind.ASCENT if is_ascent else Kind.LANDMARK
+        elif (
+            placemark.colour is _Colour.OTHER
+            and isinstance(placemark.geometry, LineString)
+            and placemark.link
+        ):
+            kind = Kind.DESCENT
+        elif placemark.colour is _Colour.BLUE and (named := _kind_by_name(placemark.title)):
             kind = named
         elif placemark.colour is _Colour.BLUE:
             width, elongation = _width_and_elongation(placemark.geometry)
@@ -175,7 +188,11 @@ def _parse_placemark(placemark: ET.Element, styles: "_Styles") -> _Placemark | N
         colour = _Colour.OTHER
     else:
         return None
-    return _Placemark(title, geometry, shape_key(title, geometry), colour)
+    description = placemark.findtext("k:description", default="", namespaces=_NS)
+    link = re.search(r'href="([^"]+)"', description)
+    return _Placemark(
+        title, geometry, shape_key(title, geometry), colour, link[1] if link else None
+    )
 
 
 def _coords(el: ET.Element) -> list[tuple[float, float]]:

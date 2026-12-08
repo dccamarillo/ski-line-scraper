@@ -150,7 +150,7 @@ def test_keeps_the_geometry_the_source_drew(workdir: Path) -> None:
 def test_report_counts_each_kind_per_region_and_source(workdir: Path) -> None:
     report = build(workdir)
 
-    assert report.splitlines()[0] == "Colorado / Backcountry Recon: 1 Descent, 1 Hazard, 4 Landmark"
+    assert report.splitlines()[0] == "Colorado / Backcountry Recon: 2 Descent, 1 Hazard, 3 Landmark"
     assert (workdir / "output" / "report.txt").read_text() == report
 
 
