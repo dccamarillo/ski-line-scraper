@@ -238,6 +238,50 @@
           </coordinates>
         </Point>
       </Placemark>
+      <Placemark>
+        <name>1 - South Face</name>
+        <styleUrl>#line-4186F0-3325-nodesc</styleUrl>
+        <LineString>
+          <tessellate>1</tessellate>
+          <coordinates>
+            -105.8983326,40.4268262,0
+            -105.8923244,40.4236246,0
+          </coordinates>
+        </LineString>
+      </Placemark>
+      <Placemark>
+        <name>1 Lake Agnes Bowl</name>
+        <styleUrl>#line-4186F0-3325-nodesc</styleUrl>
+        <LineString>
+          <tessellate>1</tessellate>
+          <coordinates>
+            -105.9022808,40.4702941,0
+            -105.9026241,40.4735588,0
+          </coordinates>
+        </LineString>
+      </Placemark>
+      <Placemark>
+        <name>2 - X Couloirs</name>
+        <styleUrl>#line-4186F0-3519-nodesc</styleUrl>
+        <LineString>
+          <tessellate>1</tessellate>
+          <coordinates>
+            -105.9048128,40.4711756,0
+            -105.9034395,40.4728732,0
+          </coordinates>
+        </LineString>
+      </Placemark>
+      <Placemark>
+        <name>3 - Y Couloirs</name>
+        <styleUrl>#line-4186F0-3325-nodesc</styleUrl>
+        <LineString>
+          <tessellate>1</tessellate>
+          <coordinates>
+            -105.9066153,40.4717306,0
+            -105.9035683,40.4735914,0
+          </coordinates>
+        </LineString>
+      </Placemark>
     </Folder>
   </Document>
 </kml>

@@ -30,6 +30,11 @@ CalTopo folders (named after Zones, e.g. "Indian Peaks - Blue Lake Zone") have n
 and are not written; they, and the peak pages linking to a shape's map, are kept on each
 `DrawnShape` as context for matching shapes to route text.
 
+Route text (see `front_range_skimo_routes`) is matched to Descents by `match_routes`:
+matched shapes get the route's full text and its peak page URL, unmatched Descents keep
+their title only, and both unmatched shapes and unmatched route text go in the report.
+Match overrides (shape key -> route id ``<page slug>#<number>``, or None) win.
+
 Shape keys: ``caltopo/<feature id>`` for the CalTopo map (CalTopo's own stable id), and
 ``mymaps/<mid>/<slug>-<hash>`` for My Maps, where `slug` is the placemark name lowercased
 with every run of non-alphanumerics replaced by "-" ("shape" if empty) and `hash` the first
@@ -41,7 +46,7 @@ import hashlib
 import json
 import re
 import xml.etree.ElementTree as ET
-from collections.abc import Sequence
+from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, replace
 from html.parser import HTMLParser
 from typing import Any
@@ -55,6 +60,14 @@ from ski_line_scraper.cache import SourceCache
 from ski_line_scraper.fetch import FetchSession
 from ski_line_scraper.http import FetchPolicy
 from ski_line_scraper.model import Kind, ParseResult, Shape
+from ski_line_scraper.sources.front_range_skimo_routes import (
+    RouteText,
+    name_score,
+    parse_peak_text,
+    peak_words,
+    shape_number_and_name,
+    words,
+)
 
 HOST = "www.frontrangeskimo.com"
 SITEMAP_URL = f"https://{HOST}/sitemap.xml"
@@ -113,12 +126,14 @@ def my_maps_key(mid: str) -> str:
 
 @dataclass(frozen=True)
 class PeakPage:
-    """A peak page and the maps its "+ MAPS & PICTURES" section links to."""
+    """A peak page: the maps its "+ MAPS & PICTURES" section links to, and its routes."""
 
     slug: str
     url: str
     caltopo_maps: tuple[str, ...]
     my_maps: tuple[str, ...]
+    peak: str = ""
+    routes: tuple[RouteText, ...] = ()
 
 
 @dataclass(frozen=True)
@@ -127,11 +142,14 @@ class DrawnShape:
 
     `pages` are the peak pages linking to the map the shape is on (for the shared CalTopo
     map, every page linking to it); `folder` is its CalTopo folder title, if any.
+    `shared_map` is true for the shared CalTopo map, which draws many peaks however few
+    pages link to it.
     """
 
     shape: Shape
     pages: tuple[PeakPage, ...]
     folder: str | None = None
+    shared_map: bool = False
 
 
 class FrontRangeSkimo:
@@ -165,17 +183,39 @@ class FrontRangeSkimo:
                     fetched.add(mid)
                     session.item(my_maps_url(mid), my_maps_key(mid))
 
-    def parse(self, cache: SourceCache) -> ParseResult:
-        drawn, notes = self.drawn_shapes(cache)
-        return ParseResult(shapes=[d.shape for d in drawn], notes=notes)
+    def __init__(self, match_overrides: Mapping[str, str | None] | None = None) -> None:
+        """`match_overrides` maps a shape key to the route id it must match, or None."""
+        self.match_overrides = dict(match_overrides or {})
 
-    def drawn_shapes(self, cache: SourceCache) -> tuple[list[DrawnShape], list[str]]:
-        """Every shape on the CalTopo map and the linked My Maps, with its context."""
-        pages = [
+    def parse(self, cache: SourceCache) -> ParseResult:
+        pages = self.pages(cache)
+        drawn, notes = self.drawn_shapes(cache, pages)
+        matches = match_routes(drawn, pages, self.match_overrides)
+        shapes = []
+        for d in drawn:
+            route = matches.by_shape.get(d.shape.key)
+            if route is not None:
+                shapes.append(replace(d.shape, description=route.text, url=route.page_url))
+            elif d.shape.key in matches.unmatched_shapes:
+                shapes.append(replace(d.shape, description="", url=None))
+            else:
+                shapes.append(d.shape)
+        notes += matches.notes
+        return ParseResult(shapes=shapes, notes=notes)
+
+    def pages(self, cache: SourceCache) -> list[PeakPage]:
+        """Every peak page in the sitemap, with its maps and routes."""
+        return [
             parse_page(slug, cache.read(page_key(slug)))
             for slug in peak_slugs(cache.read(SITEMAP_KEY))
             if not self.policy.denies(page_url(slug))
         ]
+
+    def drawn_shapes(
+        self, cache: SourceCache, pages: Sequence[PeakPage] | None = None
+    ) -> tuple[list[DrawnShape], list[str]]:
+        """Every shape on the CalTopo map and the linked My Maps, with its context."""
+        pages = self.pages(cache) if pages is None else pages
         notes: list[str] = []
         caltopo_pages = tuple(p for p in pages if CALTOPO_MAP_ID in p.caltopo_maps)
         drawn = _caltopo_shapes(cache.read(caltopo_key(CALTOPO_MAP_ID)), caltopo_pages, notes)
@@ -223,12 +263,98 @@ def parse_page(slug: str, html: bytes) -> PeakPage:
             my_maps += query.get("mid", [])[:1]
         elif host == "drive.google.com":
             my_maps += query.get("id", [])[:1]
+    text = parse_peak_text(slug, page_url(slug), html)
     return PeakPage(
         slug=slug,
         url=page_url(slug),
         caltopo_maps=tuple(dict.fromkeys(caltopo)),
         my_maps=tuple(dict.fromkeys(mid for mid in my_maps if _MID.fullmatch(mid))),
+        peak=text.peak,
+        routes=text.routes,
     )
+
+
+@dataclass(frozen=True)
+class RouteMatches:
+    """The outcome of matching shapes to route text.
+
+    `by_shape` maps a matched shape's key to its route; `unmatched_shapes` are the keys of
+    Descents left without one; `unmatched_routes` the routes no shape matched; `notes`
+    the report lines for all of it.
+    """
+
+    by_shape: dict[str, RouteText]
+    unmatched_shapes: list[str]
+    unmatched_routes: list[RouteText]
+    notes: list[str]
+
+
+def match_routes(
+    drawn: Sequence[DrawnShape],
+    pages: Sequence[PeakPage],
+    overrides: Mapping[str, str | None] | None = None,
+) -> RouteMatches:
+    """Match each Descent to a route on its own peak; `overrides` win for any shape.
+
+    A shape's candidates are the routes on the pages linking to its map. On a My Maps map
+    linked from one page only, the route name alone must agree (a leading route number, as
+    in "3 - Diamond", must equal the route's). On the shared CalTopo map, or a map linked
+    from several pages, a page is a candidate only if the shape's title or CalTopo folder
+    names its peak ("Mount Toll Southeast Face"), so generic names such as "South Chute"
+    never match another peak's route. The best-scoring route wins; a tie is no match.
+
+    `overrides` maps a shape key to a route id (``<page slug>#<number>``) to force that
+    match, or to None to force no match.
+    """
+    overrides = overrides or {}
+    routes = {r.id: r for page in pages for r in page.routes}
+    by_shape: dict[str, RouteText] = {}
+    unmatched: list[str] = []
+    notes: list[str] = []
+    for d in drawn:
+        key = d.shape.key
+        if key in overrides:
+            forced = overrides[key]
+            if forced is None:
+                route = None
+            elif (route := routes.get(forced)) is None:
+                notes.append(f"match override for [{key}] names unknown route {forced}")
+        elif d.shape.kind is Kind.DESCENT:
+            route = _best_route(d)
+        else:
+            continue
+        if route is None:
+            unmatched.append(key)
+            notes.append(f"unmatched shape: {d.shape.title} [{key}]")
+        else:
+            by_shape[key] = route
+    matched = {r.id for r in by_shape.values()}
+    unmatched_routes = [r for r in routes.values() if r.id not in matched]
+    notes += [f"unmatched route text: {r.name} [{r.id}]" for r in unmatched_routes]
+    return RouteMatches(by_shape, unmatched, unmatched_routes, notes)
+
+
+def _best_route(d: DrawnShape) -> RouteText | None:
+    number, name = shape_number_and_name(d.shape.title)
+    context = set(words(d.shape.title)) | set(words(d.folder or ""))
+    shared = d.shared_map or len(d.pages) > 1
+    scored: list[tuple[float, RouteText]] = []
+    for page in d.pages:
+        peak = peak_words(page.peak)
+        if shared and not (peak and peak <= context):
+            continue
+        shape_name = [w for w in words(name) if w not in peak | {"mount"}]
+        for route in page.routes:
+            if number is not None and number != route.number:
+                continue
+            route_name = [w for w in words(route.name) if w not in peak | {"mount"}]
+            if (score := name_score(shape_name, route_name)) > 0:
+                scored.append((score, route))
+    if not scored:
+        return None
+    best = max(score for score, _ in scored)
+    winners = {r.id: r for score, r in scored if score == best}
+    return next(iter(winners.values())) if len(winners) == 1 else None
 
 
 class _Links(HTMLParser):
@@ -266,7 +392,8 @@ def _caltopo_shapes(body: bytes, pages: tuple[PeakPage, ...], notes: list[str]) 
             parking_style=symbol == "circle-p",
         )
         shape = Shape(kind=kind, title=title, geometry=geometry, key=f"caltopo/{feature['id']}")
-        drawn.append(DrawnShape(shape, pages, folders.get(props.get("folderId"))))
+        folder = folders.get(props.get("folderId"))
+        drawn.append(DrawnShape(shape, pages, folder, shared_map=True))
     return drawn
 
 

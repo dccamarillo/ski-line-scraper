@@ -15,7 +15,8 @@
     "e3550f1a-b55d-4fba-8dee-cfaca01dcf2d",
     "e9bbc87f-a86b-4e8d-8540-339a8d95c604",
     "f8a8572f-1b62-4180-8a8a-cb6d07626308",
-    "16db6161-6fa6-4986-af35-3e768e5defb4"
+    "16db6161-6fa6-4986-af35-3e768e5defb4",
+    "a25873d2-b811-4d65-95c3-29bf55949fab"
    ]
   },
   "state": {
@@ -2057,6 +2058,42 @@
       "stroke-width": 2,
       "class": "Shape",
       "updated": 1737235625259,
+      "-created-by": "2K0R9E"
+     }
+    },
+    {
+     "geometry": {
+      "coordinates": [
+       [
+        -105.63186993756199,
+        40.09703186629207
+       ],
+       [
+        -105.63063209810161,
+        40.09561308011602
+       ],
+       [
+        -105.6283428327074,
+        40.093898796723245
+       ]
+      ],
+      "type": "LineString"
+     },
+     "id": "a25873d2-b811-4d65-95c3-29bf55949fab",
+     "type": "Feature",
+     "properties": {
+      "creator": "2K0R9E",
+      "pattern": "M4 4M-4 -4M2 0A2 2 0 1 0 -2 0 A2 2 0 1 0 2 0,,15,F",
+      "-updated-on": 1721358644515,
+      "description": "",
+      "title": "Southeast Face",
+      "fill": "#000000",
+      "stroke": "#000000",
+      "folderId": "87970d3e-8251-4b15-926b-1b46710ba2c5",
+      "stroke-opacity": 1,
+      "stroke-width": 2,
+      "class": "Shape",
+      "updated": 1721358644515,
       "-created-by": "2K0R9E"
      }
     }

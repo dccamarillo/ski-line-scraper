@@ -76,7 +76,9 @@ def test_fetch_then_build_gets_the_caltopo_map_peak_pages_and_their_my_maps(
         f"{SITE}/mount-mahler",
         MAHLER_KML,
     ]
-    assert report == "Colorado / Front Range Skimo: 7 Descent, 8 Ascent, 5 Trailhead, 3 Landmark\n"
+    assert report.splitlines()[0] == (
+        "Colorado / Front Range Skimo: 12 Descent, 8 Ascent, 5 Trailhead, 3 Landmark"
+    )
 
 
 def test_duplicate_and_non_peak_pages_are_skipped_and_denylisted_paths_never_requested(
