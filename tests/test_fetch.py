@@ -75,8 +75,8 @@ class ListingSource:
         return ParseResult(shapes=[])
 
 
-def listing(*items: str) -> dict[str, bytes]:
-    responses = {ListingSource.index_url: "\n".join(items).encode()}
+def listing(*items: str, index_url: str = ListingSource.index_url) -> dict[str, bytes]:
+    responses = {index_url: "\n".join(items).encode()}
     responses.update({url: f"body of {url}".encode() for url in items})
     return responses
 
@@ -163,3 +163,25 @@ def test_failed_downloads_are_not_cached(workdir: Path) -> None:
         run_fetch(load_config(workdir / "config.toml"), transport, clock, [ListingSource()])
 
     assert not (workdir / "cache" / "listing" / "items" / "gone").exists()
+
+
+class OtherListingSource(ListingSource):
+    name = "other"
+    index_url = "https://other.example/index.txt"
+
+
+def test_refresh_re_requests_every_cached_item_of_every_source(workdir: Path) -> None:
+    clock = FakeClock()
+    config = load_config(workdir / "config.toml")
+    a, b = "https://listing.example/a", "https://listing.example/b"
+    x = "https://other.example/x"
+    sources = [ListingSource(), OtherListingSource()]
+    published = listing(a, b) | listing(x, index_url=OtherListingSource.index_url)
+    run_fetch(config, FakeTransport(clock, published), clock, sources)
+
+    responses = published | {a: b"updated a"}
+    transport = FakeTransport(clock, responses)
+    run_fetch(config, transport, clock, sources, refresh=True)
+
+    assert transport.urls == [ListingSource.index_url, a, b, OtherListingSource.index_url, x]
+    assert (workdir / "cache" / "listing" / "items" / "a").read_text() == "updated a"

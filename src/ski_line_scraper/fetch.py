@@ -4,7 +4,8 @@ Cache policy, enforced by `FetchSession`:
 - index resources (listings such as sitemaps or Backcountry Recon's Index.kml) are
   downloaded again on every run, so new Routes are discovered;
 - item resources (one Route or page each) are downloaded only when not yet cached, so
-  an interrupted fetch resumes where it stopped.
+  an interrupted fetch resumes where it stopped;
+- with refresh, item resources are downloaded again even when cached.
 """
 
 import logging
@@ -22,9 +23,15 @@ class FetchSession:
     """What a Source's `fetch` step uses to download, scoped to that Source."""
 
     def __init__(
-        self, source: str, policy: FetchPolicy, client: PoliteClient, cache: SourceCache
+        self,
+        source: str,
+        policy: FetchPolicy,
+        client: PoliteClient,
+        cache: SourceCache,
+        refresh: bool = False,
     ) -> None:
         self._source = source
+        self._refresh = refresh
         self._policy = policy
         self._client = client
         self._cache = cache
@@ -34,8 +41,11 @@ class FetchSession:
         return self._download(url, key)
 
     def item(self, url: str, key: str) -> bytes:
-        """Return the cached item under `key`, downloading it first if it is missing."""
-        if self._cache.has(key):
+        """Return the cached item under `key`, downloading it first if it is missing.
+
+        When refreshing, download it again even if it is cached.
+        """
+        if not self._refresh and self._cache.has(key):
             return self._cache.read(key)
         return self._download(url, key)
 
@@ -47,9 +57,14 @@ class FetchSession:
 
 
 def run_fetch(
-    config: Config, transport: Transport, clock: Clock, sources: Sequence[Source] | None = None
+    config: Config,
+    transport: Transport,
+    clock: Clock,
+    sources: Sequence[Source] | None = None,
+    refresh: bool = False,
 ) -> None:
+    """Fetch every Source. `refresh=True` re-downloads cached items too."""
     client = PoliteClient(transport, clock)
     for source in all_sources() if sources is None else sources:
         cache = SourceCache(config.cache_dir, source.name)
-        source.fetch(FetchSession(source.name, source.policy, client, cache))
+        source.fetch(FetchSession(source.name, source.policy, client, cache, refresh))
