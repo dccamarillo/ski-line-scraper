@@ -51,6 +51,12 @@ _KIND_BY_COLOUR = {
     _Colour.OTHER: Kind.LANDMARK,
 }
 
+# Name keywords for skiable shapes, matched against whole words of the title.
+_DESCENT_WORD = re.compile(r"couloirs?|chutes?|gull(y|ies)|slots?|notch(es)?|lines?|fingers?")
+_ZONE_WORD = re.compile(
+    r"bowls?|faces?|ridges?|trees|glades?|basins?|cirques?|slopes?|flanks?|headwalls?|woods|zone"
+)
+
 # Geometry fallback: a skiable shape is a Descent if its minimum rotated rectangle is
 # narrower than _DESCENT_MAX_WIDTH metres, or narrower than _ELONGATED_DESCENT_MAX_WIDTH
 # and at least _DESCENT_MIN_ELONGATION times as long as it is wide; otherwise a Zone.
@@ -102,7 +108,9 @@ def _classify(placemarks: list[_Placemark]) -> ParseResult:
     shapes = []
     notes = []
     for placemark in placemarks:
-        if placemark.colour is _Colour.BLUE:
+        if placemark.colour is _Colour.BLUE and (named := _kind_by_name(placemark.title)):
+            kind = named
+        elif placemark.colour is _Colour.BLUE:
             width, elongation = _width_and_elongation(placemark.geometry)
             kind = Kind.DESCENT if _is_narrow(width, elongation) else Kind.ZONE
             notes.append(
@@ -113,6 +121,17 @@ def _classify(placemarks: list[_Placemark]) -> ParseResult:
             kind = _KIND_BY_COLOUR[placemark.colour]
         shapes.append(Shape(kind, placemark.title, placemark.geometry, placemark.key))
     return ParseResult(shapes=shapes, notes=notes)
+
+
+def _kind_by_name(title: str) -> Kind | None:
+    """The kind named by the title's last keyword ("Face Couloir" is a Descent), if any."""
+    words = re.findall(r"[a-z]+", title.lower())
+    for word in reversed(words):
+        if _DESCENT_WORD.fullmatch(word):
+            return Kind.DESCENT
+        if _ZONE_WORD.fullmatch(word):
+            return Kind.ZONE
+    return None
 
 
 def _is_narrow(width: float, elongation: float) -> bool:

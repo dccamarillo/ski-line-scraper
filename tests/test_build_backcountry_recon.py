@@ -123,6 +123,13 @@ class Built:
         """Title -> kind label, read back from each feature's style."""
         return {f["properties"]["title"]: _kind(f["properties"]) for f in self.features}
 
+    def notes(self) -> list[str]:
+        """The report's notes under the Backcountry Recon heading, without the bullets."""
+        if "\nBackcountry Recon:\n" not in self.report:
+            return []
+        section = self.report.split("\nBackcountry Recon:\n", 1)[1]
+        return [line.removeprefix("  - ") for line in section.splitlines()]
+
 
 def _kind(props: dict[str, Any]) -> str:
     # The test config gives every kind a distinct stroke (or marker) colour.
@@ -206,10 +213,60 @@ def test_report_lists_every_shape_decided_by_geometry(build_kml: Any) -> None:
         )
     )
 
-    notes = built.report.split("Backcountry Recon:\n", 1)[1].splitlines()
+    notes = built.notes()
     assert len(notes) == 2
     narrow, broad = notes
-    assert narrow.startswith("  - Narrow [narrow-") and "Descent by geometry" in narrow
+    assert narrow.startswith("Narrow [narrow-") and "Descent by geometry" in narrow
     assert "width 100 m" in narrow and "elongation 3.0" in narrow
-    assert broad.startswith("  - Broad [broad-") and "Zone by geometry" in broad
+    assert broad.startswith("Broad [broad-") and "Zone by geometry" in broad
     assert "width 300 m" in broad and "elongation 5.0" in broad
+
+
+def test_name_keywords_decide_before_geometry(build_kml: Any) -> None:
+    broad, narrow = (400, 1200), (50, 400)
+    built = build_kml(
+        kml(
+            [
+                rectangle("Grand Central Couloir", *broad, at=(0, 0)),
+                rectangle("Purex Chute", *broad, at=(2000, 0)),
+                rectangle("No Snow Gully", *broad, at=(4000, 0)),
+                rectangle("The Slot", *broad, at=(6000, 0)),
+                rectangle("Notch", *broad, at=(8000, 0)),
+                rectangle("Lift Line", *broad, at=(10000, 0)),
+                rectangle("Cross Couloirs", *broad, at=(12000, 0)),
+                rectangle("Hassell Peak Lake Bowl", *narrow, at=(0, 3000)),
+                rectangle("Mt Sniktau Northeast Face", *narrow, at=(2000, 3000)),
+                rectangle("East Ridge", *narrow, at=(4000, 3000)),
+                rectangle("No Name Trees", *narrow, at=(6000, 3000)),
+                rectangle("Cat's Hat Glades", *narrow, at=(8000, 3000)),
+                rectangle("Geneva Basin", *narrow, at=(10000, 3000)),
+                rectangle("East Cirque", *narrow, at=(12000, 3000)),
+                # The last keyword names the thing: a couloir off a face, a bowl's ridge.
+                rectangle("Face Couloir", *broad, at=(0, 6000)),
+                rectangle("Couloir Bowl", *narrow, at=(2000, 6000)),
+                # Keywords are whole words.
+                rectangle("Mainline", *broad, at=(4000, 6000)),
+            ]
+        )
+    )
+
+    assert built.kinds() == {
+        "Grand Central Couloir": "Descent",
+        "Purex Chute": "Descent",
+        "No Snow Gully": "Descent",
+        "The Slot": "Descent",
+        "Notch": "Descent",
+        "Lift Line": "Descent",
+        "Cross Couloirs": "Descent",
+        "Hassell Peak Lake Bowl": "Zone",
+        "Mt Sniktau Northeast Face": "Zone",
+        "East Ridge": "Zone",
+        "No Name Trees": "Zone",
+        "Cat's Hat Glades": "Zone",
+        "Geneva Basin": "Zone",
+        "East Cirque": "Zone",
+        "Face Couloir": "Descent",
+        "Couloir Bowl": "Zone",
+        "Mainline": "Zone",
+    }
+    assert [note.split(" [")[0] for note in built.notes()] == ["Mainline"]
