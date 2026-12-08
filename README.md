@@ -25,6 +25,8 @@ uv run ski-lines build   # offline: cache + config -> output/<region>/<source>.g
   User-Agent, and per-Source denylisted URLs that are never requested. Index resources
   (e.g. Backcountry Recon's `Index.kml`) are re-downloaded every run; individual items are
   downloaded only once, so an interrupted fetch resumes where it stopped.
+  `fetch --refresh` re-downloads cached items too, for every Source;
+  `fetch --refresh <source>` (e.g. `backcountry-recon`) does so for that Source only.
 - `build` never touches the network. It keeps only shapes inside each Region's boundary,
   styles them by kind from `config.toml`, writes `output/<region>/<source>.geojson` and
   prints a report (also saved to `output/report.txt`). If the cache is missing data it

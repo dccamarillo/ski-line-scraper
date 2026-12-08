@@ -9,6 +9,7 @@ from ski_line_scraper.cli import main
 from ski_line_scraper.config import load_config
 from ski_line_scraper.model import Kind
 from tests.support import FIXTURE_CACHE, REPO, write_test_config
+from tests.test_fetch import BCR_INDEX_URL, FakeClock, FakeTransport
 
 
 def test_build_prints_the_report(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
@@ -37,3 +38,29 @@ def test_shipped_config_defines_colorado_and_a_style_for_every_kind() -> None:
 
     assert [r.title for r in config.regions] == ["Colorado"]
     assert config.styles[Kind.TRAILHEAD]["marker-symbol"] == "circle-p"
+
+
+def test_fetch_refresh_of_an_unknown_source_names_the_known_ones(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    config = write_test_config(tmp_path)
+    clock = FakeClock()
+    transport = FakeTransport(clock, {})
+
+    assert main(["fetch", "--refresh", "nope", "--config", str(config)], transport, clock) == 1
+
+    err = capsys.readouterr().err
+    assert "unknown Source 'nope'" in err
+    assert "backcountry-recon" in err
+    assert transport.urls == []
+
+
+@pytest.mark.parametrize("refresh", [["--refresh"], ["--refresh", "backcountry-recon"]])
+def test_fetch_refresh_all_or_one_source(tmp_path: Path, refresh: list[str]) -> None:
+    config = write_test_config(tmp_path)
+    clock = FakeClock()
+    transport = FakeTransport(clock, {BCR_INDEX_URL: b"<kml/>"})
+
+    assert main(["fetch", *refresh, "--config", str(config)], transport, clock) == 0
+
+    assert BCR_INDEX_URL in transport.urls
