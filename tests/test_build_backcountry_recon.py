@@ -32,8 +32,9 @@ _ORIGIN = (-105.88, 39.66)  # lon, lat near Loveland Pass
 _M_PER_DEG_LAT = 111_320.0
 
 
-def _lonlat(x: float, y: float) -> tuple[float, float]:
+def _lonlat(point: tuple[float, float]) -> tuple[float, float]:
     """Metres east/north of the origin to lon/lat."""
+    x, y = point
     lon0, lat0 = _ORIGIN
     m_per_deg_lon = _M_PER_DEG_LAT * math.cos(math.radians(lat0))
     return lon0 + x / m_per_deg_lon, lat0 + y / _M_PER_DEG_LAT
@@ -48,7 +49,7 @@ class Placemark:
     kind: str = "Polygon"  # or "LineString"
 
     def kml(self) -> str:
-        coords = " ".join(f"{lon:.7f},{lat:.7f},0" for lon, lat in map(_lonlat_t, self.coords))
+        coords = " ".join(f"{lon:.7f},{lat:.7f},0" for lon, lat in map(_lonlat, self.coords))
         style = f"<styleUrl>#{self.style}</styleUrl>" if self.style else ""
         description = (
             f'<description><![CDATA[Text. <a href="{self.link}">- More Info -</a>]]></description>'
@@ -63,10 +64,6 @@ class Placemark:
         else:
             geometry = f"<LineString><coordinates>{coords}</coordinates></LineString>"
         return f"<Placemark><name>{self.name}</name>{description}{style}{geometry}</Placemark>"
-
-
-def _lonlat_t(point: tuple[float, float]) -> tuple[float, float]:
-    return _lonlat(*point)
 
 
 def rectangle(
