@@ -7,6 +7,9 @@ Works offline. Output layout::
 
 The report has one count line per Region x Source, then, for each Source whose parse
 returned notes, a blank line, a "<Source title>:" heading and one "  - <note>" per note.
+Kind overrides (see `overrides`) are applied to every Source's parse result first; stale
+ones become notes of their Source, and overrides for an unknown Source are listed last
+under "Overrides:".
 """
 
 import json
@@ -19,6 +22,7 @@ from ski_line_scraper.cache import SourceCache
 from ski_line_scraper.caltopo import feature_collection
 from ski_line_scraper.config import Config
 from ski_line_scraper.model import Kind
+from ski_line_scraper.overrides import apply_kinds
 from ski_line_scraper.sources import Source, all_sources
 
 
@@ -29,7 +33,14 @@ def run_build(config: Config, sources: Sequence[Source] | None = None) -> str:
     """
     sources = all_sources() if sources is None else sources
     parsed = [
-        (source, source.parse(SourceCache(config.cache_dir, source.name))) for source in sources
+        (
+            source,
+            apply_kinds(
+                source.parse(SourceCache(config.cache_dir, source.name)),
+                config.overrides.for_source(source.name),
+            ),
+        )
+        for source in sources
     ]
 
     lines = []
@@ -48,6 +59,9 @@ def run_build(config: Config, sources: Sequence[Source] | None = None) -> str:
     for source, result in parsed:
         if result.notes:
             lines += ["", f"{source.title}:", *(f"  - {note}" for note in result.notes)]
+    unknown = config.overrides.unknown_sources(source.name for source in sources)
+    if unknown:
+        lines += ["", "Overrides:", *(f"  - [{name}]: no Source named {name}" for name in unknown)]
 
     report = "\n".join(lines) + "\n"
     (config.output_dir / "report.txt").write_text(report)

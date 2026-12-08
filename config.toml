@@ -3,6 +3,7 @@
 
 cache_dir = "cache"    # raw responses written by `fetch`, read by `build`
 output_dir = "output"  # <region>/<source>.geojson and report.txt written by `build`
+overrides = "overrides.toml"  # hand-edited corrections; optional (omit for none)
 
 # Regions: only shapes intersecting a Region's boundary go into its files.
 # The key ("colorado") names the output sub-directory.

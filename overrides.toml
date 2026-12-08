@@ -1,0 +1,12 @@
+# ski-lines overrides: hand-edited corrections that win over every automatic rule.
+# Format reference: src/ski_line_scraper/overrides.py
+#
+# One table per Source (named as in `fetch --refresh <source>`), one sub-table per kind
+# of override, each entry keyed by the shape's stable key. Backcountry Recon keys are
+# "<name slug>-<geometry hash>" and appear in the build report (e.g. "Dogleg
+# [dogleg-fb8db722]"). Overrides that match no shape are listed in the build report.
+#
+# Force a shape's kind (descent, ascent, zone, hazard, trailhead or landmark):
+#
+# [backcountry-recon.kind]
+# dogleg-fb8db722 = "zone"

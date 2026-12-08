@@ -4,6 +4,7 @@ Format::
 
     cache_dir = "cache"      # raw responses written by `fetch`, read by `build`
     output_dir = "output"    # GeoJSON files and the report written by `build`
+    overrides = "overrides.toml"  # optional: hand-edited corrections (see `overrides`)
 
     [regions.colorado]                       # the key names the output sub-directory
     title = "Colorado"
@@ -19,7 +20,7 @@ Relative paths are resolved against the directory holding the config file.
 
 import json
 import tomllib
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
 
@@ -28,6 +29,7 @@ from shapely.geometry.base import BaseGeometry
 from shapely.ops import unary_union
 
 from ski_line_scraper.model import Kind
+from ski_line_scraper.overrides import Overrides, OverridesError, load_overrides
 
 Style = dict[str, Any]
 
@@ -49,6 +51,7 @@ class Config:
     output_dir: Path
     regions: list[Region]
     styles: dict[Kind, Style]
+    overrides: Overrides = field(default_factory=Overrides)
 
 
 def load_config(path: Path) -> Config:
@@ -71,7 +74,12 @@ def load_config(path: Path) -> Config:
             output_dir=base / raw["output_dir"],
             regions=regions,
             styles=styles,
+            overrides=load_overrides(base / raw["overrides"])
+            if "overrides" in raw
+            else Overrides(),
         )
+    except OverridesError as e:
+        raise ConfigError(str(e)) from e
     except (KeyError, ValueError) as e:
         raise ConfigError(f"invalid config {path}: {e!r}") from e
 

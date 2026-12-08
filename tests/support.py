@@ -54,8 +54,15 @@ marker-symbol = "point"
 """
 
 
-def write_test_config(directory: Path) -> Path:
-    """Write the test config (Colorado Region, test styles) into `directory`."""
+def write_test_config(directory: Path, overrides: str | None = None) -> Path:
+    """Write the test config (Colorado Region, test styles) into `directory`.
+
+    With `overrides`, also write it as `overrides.toml` and point the config at it.
+    """
     path = directory / "config.toml"
-    path.write_text(TEST_CONFIG.format(boundary=REPO / "regions" / "colorado.geojson"))
+    text = TEST_CONFIG.format(boundary=REPO / "regions" / "colorado.geojson")
+    if overrides is not None:
+        (directory / "overrides.toml").write_text(overrides)
+        text = 'overrides = "overrides.toml"\n' + text
+    path.write_text(text)
     return path

@@ -96,3 +96,34 @@ def test_fetch_refresh_all_or_one_source(tmp_path: Path, refresh: list[str]) -> 
     assert main(["fetch", *refresh, "--config", str(config)], transport, clock) == 0
 
     assert BCR_INDEX_URL in transport.urls
+
+
+@pytest.mark.parametrize(
+    ("overrides", "message"),
+    [
+        ('[backcountry-recon.kind]\nx = "couloir"\n', "'couloir' is not one of descent"),
+        ('[backcountry-recon.kinds]\nx = "zone"\n', "unknown table [backcountry-recon.kinds]"),
+        ("[backcountry-recon.kind\n", "cannot read overrides"),
+    ],
+)
+def test_build_rejects_an_invalid_overrides_file(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str], overrides: str, message: str
+) -> None:
+    config = write_test_config(tmp_path, overrides)
+
+    assert main(["build", "--config", str(config)]) == 1
+
+    err = capsys.readouterr().err
+    assert message in err
+    assert "overrides.toml" in err
+
+
+def test_build_fails_when_the_configured_overrides_file_is_missing(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    config = write_test_config(tmp_path, "")
+    (tmp_path / "overrides.toml").unlink()
+
+    assert main(["build", "--config", str(config)]) == 1
+
+    assert "cannot read overrides" in capsys.readouterr().err
