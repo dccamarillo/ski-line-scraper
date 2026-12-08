@@ -302,7 +302,8 @@ def match_routes(
     never match another peak's route. The best-scoring route wins; a tie is no match.
 
     `overrides` maps a shape key to a route id (``<page slug>#<number>``) to force that
-    match, or to None to force no match.
+    match, or to None to force no match. Overrides naming a route no page has, or a shape
+    key no shape has, are reported.
     """
     overrides = overrides or {}
     routes = {r.id: r for page in pages for r in page.routes}
@@ -316,7 +317,7 @@ def match_routes(
             if forced is None:
                 route = None
             elif (route := routes.get(forced)) is None:
-                notes.append(f"match override for [{key}] names unknown route {forced}")
+                notes.append(f"match override [{key}] = {forced}: names no route")
         elif d.shape.kind is Kind.DESCENT:
             route = _best_route(d)
         else:
@@ -326,6 +327,12 @@ def match_routes(
             notes.append(f"unmatched shape: {d.shape.title} [{key}]")
         else:
             by_shape[key] = route
+    keys = {d.shape.key for d in drawn}
+    notes += [
+        f"match override [{key}] = {forced or '""'}: matches no shape"
+        for key, forced in overrides.items()
+        if key not in keys
+    ]
     matched = {r.id for r in by_shape.values()}
     unmatched_routes = [r for r in routes.values() if r.id not in matched]
     notes += [f"unmatched route text: {r.name} [{r.id}]" for r in unmatched_routes]
