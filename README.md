@@ -46,6 +46,17 @@ CalTopo and import the new file.
 and the style scheme (CalTopo properties per kind). The format is documented at the top
 of `config.toml` and in `src/ski_line_scraper/config.py`.
 
+`overrides.toml` (its path is the config's `overrides` key) holds hand-edited corrections
+that win over every automatic rule, keyed by Source and the shape's stable key, e.g.:
+
+```toml
+[backcountry-recon.kind]
+dogleg-fb8db722 = "zone"
+```
+
+Kind overrides work for every Source. The build report lists any override that no longer
+matches a shape. The format is documented in `src/ski_line_scraper/overrides.py`.
+
 ## Development
 
 ```sh
