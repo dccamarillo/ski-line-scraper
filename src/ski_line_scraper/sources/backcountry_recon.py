@@ -11,14 +11,13 @@ Shape keys (stable identity for overrides) are `<slug>-<hash>`: `slug` is the pl
 name lowercased with every run of non-alphanumerics replaced by "-" (trimmed; "shape" if
 empty), and `hash` is the first 8 hex digits of the SHA-1 of the geometry's WKT with
 coordinates rounded to 6 decimals (~0.1 m). So a key changes only if the name or the
-drawn geometry changes. Duplicate keys (same name and same geometry) get "-2", "-3", ...
-in document order.
+drawn geometry changes. Placemarks with the same key (the same shape in two KML folders)
+are duplicates: only the first is kept.
 """
 
 import hashlib
 import re
 import xml.etree.ElementTree as ET
-from dataclasses import replace
 from enum import Enum, auto
 
 import shapely
@@ -64,13 +63,12 @@ class BackcountryRecon:
         root = ET.fromstring(cache.read(INDEX_KEY))
         styles = _Styles(root)
         shapes = []
-        seen: dict[str, int] = {}
+        seen: set[str] = set()
         for placemark in root.iter(f"{{{_NS['k']}}}Placemark"):
             shape = _parse_placemark(placemark, styles)
-            if shape is not None:
-                seen[shape.key] = seen.get(shape.key, 0) + 1
-                if seen[shape.key] > 1:
-                    shape = replace(shape, key=f"{shape.key}-{seen[shape.key]}")
+            # The same placemark often sits in two folders: keep the first.
+            if shape is not None and shape.key not in seen:
+                seen.add(shape.key)
                 shapes.append(shape)
         return ParseResult(shapes=shapes)
 

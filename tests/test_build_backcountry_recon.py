@@ -1,0 +1,170 @@
+"""Build seam for Backcountry Recon classification: a fixture Index.kml in, kinds out.
+
+Each test writes a small Index.kml of fixture shapes into a fresh cache, runs build and
+reads the Colorado Backcountry Recon GeoJSON and the report. Synthetic shapes are
+rectangles of a given size in metres, placed near Loveland Pass, Colorado.
+"""
+
+import json
+import math
+from dataclasses import dataclass
+from pathlib import Path
+from typing import Any
+
+import pytest
+
+from ski_line_scraper.build import run_build
+from ski_line_scraper.config import load_config
+from tests.support import write_test_config
+
+# KML colours are aabbggrr.
+_STYLES = """
+<Style id="blue"><LineStyle><color>ff0055ff</color></LineStyle>
+  <PolyStyle><color>7fff0000</color></PolyStyle></Style>
+<Style id="red"><LineStyle><color>ff0000ff</color></LineStyle>
+  <PolyStyle><color>330000ff</color></PolyStyle></Style>
+<Style id="yellow"><LineStyle><color>ff00ffff</color></LineStyle>
+  <PolyStyle><color>7f00ffff</color></PolyStyle></Style>
+<Style id="plain"><IconStyle><scale>1.1</scale></IconStyle></Style>
+"""
+
+_ORIGIN = (-105.88, 39.66)  # lon, lat near Loveland Pass
+_M_PER_DEG_LAT = 111_320.0
+
+
+def _lonlat(x: float, y: float) -> tuple[float, float]:
+    """Metres east/north of the origin to lon/lat."""
+    lon0, lat0 = _ORIGIN
+    m_per_deg_lon = _M_PER_DEG_LAT * math.cos(math.radians(lat0))
+    return lon0 + x / m_per_deg_lon, lat0 + y / _M_PER_DEG_LAT
+
+
+@dataclass
+class Placemark:
+    name: str
+    coords: list[tuple[float, float]]  # metres from the origin
+    style: str | None = "blue"
+    link: str | None = None
+    kind: str = "Polygon"  # or "LineString"
+
+    def kml(self) -> str:
+        coords = " ".join(f"{lon:.7f},{lat:.7f},0" for lon, lat in map(_lonlat_t, self.coords))
+        style = f"<styleUrl>#{self.style}</styleUrl>" if self.style else ""
+        description = (
+            f'<description><![CDATA[Text. <a href="{self.link}">- More Info -</a>]]></description>'
+            if self.link
+            else ""
+        )
+        if self.kind == "Polygon":
+            geometry = (
+                "<Polygon><outerBoundaryIs><LinearRing><coordinates>"
+                f"{coords}</coordinates></LinearRing></outerBoundaryIs></Polygon>"
+            )
+        else:
+            geometry = f"<LineString><coordinates>{coords}</coordinates></LineString>"
+        return f"<Placemark><name>{self.name}</name>{description}{style}{geometry}</Placemark>"
+
+
+def _lonlat_t(point: tuple[float, float]) -> tuple[float, float]:
+    return _lonlat(*point)
+
+
+def rectangle(
+    name: str,
+    width: float,
+    length: float,
+    *,
+    at: tuple[float, float] = (0.0, 0.0),
+    angle: float = 0.0,
+    style: str | None = "blue",
+    link: str | None = None,
+) -> Placemark:
+    """A `width` x `length` metre rectangle centred `at`, its long side `angle` degrees
+    anticlockwise from east."""
+    a = math.radians(angle)
+    along = (math.cos(a) * length / 2, math.sin(a) * length / 2)
+    across = (-math.sin(a) * width / 2, math.cos(a) * width / 2)
+    corners = [
+        (at[0] + sa * along[0] + sc * across[0], at[1] + sa * along[1] + sc * across[1])
+        for sa, sc in ((-1, -1), (1, -1), (1, 1), (-1, 1), (-1, -1))
+    ]
+    return Placemark(name, corners, style=style, link=link)
+
+
+def line(
+    name: str,
+    *,
+    at: tuple[float, float] = (0.0, 0.0),
+    style: str | None = None,
+    link: str | None = None,
+) -> Placemark:
+    """A 300 m line running north from `at`."""
+    return Placemark(name, [at, (at[0], at[1] + 300)], style=style, link=link, kind="LineString")
+
+
+def kml(*folders: list[Placemark]) -> str:
+    body = "".join(
+        f"<Folder><name>F{n}</name>{''.join(p.kml() for p in folder)}</Folder>"
+        for n, folder in enumerate(folders)
+    )
+    return (
+        '<?xml version="1.0" encoding="UTF-8"?>'
+        '<kml xmlns="http://www.opengis.net/kml/2.2"><Document>'
+        f"{_STYLES}{body}</Document></kml>"
+    )
+
+
+@dataclass
+class Built:
+    features: list[dict[str, Any]]
+    report: str
+
+    def kinds(self) -> dict[str, str]:
+        """Title -> kind label, read back from each feature's style."""
+        return {f["properties"]["title"]: _kind(f["properties"]) for f in self.features}
+
+
+def _kind(props: dict[str, Any]) -> str:
+    # The test config gives every kind a distinct stroke (or marker) colour.
+    by_colour = {
+        "#FF0000": "Descent",
+        "#0000FF": "Ascent",
+        "#00AA00": "Zone",
+        "#CC0000": "Hazard",
+        "#808080": "Landmark",
+    }
+    if props["class"] == "Marker":
+        return "Trailhead" if props["marker-color"] == "000000" else "Landmark"
+    return by_colour[props["stroke"]]
+
+
+@pytest.fixture
+def build_kml(tmp_path: Path) -> Any:
+    write_test_config(tmp_path)
+
+    def build(document: str) -> Built:
+        cache = tmp_path / "cache" / "backcountry-recon"
+        cache.mkdir(parents=True, exist_ok=True)
+        (cache / "Index.kml").write_text(document)
+        report = run_build(load_config(tmp_path / "config.toml"))
+        path = tmp_path / "output" / "colorado" / "backcountry-recon.geojson"
+        features = [
+            f
+            for f in json.loads(path.read_text())["features"]
+            if f["properties"]["class"] != "Folder"
+        ]
+        return Built(features, report)
+
+    return build
+
+
+PAGE = "http://www.backcountryrecon.com/colorado/loveland-pass/"
+
+
+def test_a_placemark_in_two_folders_appears_once(build_kml: Any) -> None:
+    basin = rectangle("Geneva Basin", 1000, 1400, link=PAGE + "geneva-basin/")
+    other = rectangle("Geneva Basin", 1000, 1400, at=(3000, 0), link=PAGE + "geneva-basin/")
+
+    built = build_kml(kml([basin], [basin, other]))
+
+    assert [f["properties"]["title"] for f in built.features] == ["Geneva Basin"] * 2
