@@ -1,0 +1,243 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<kml xmlns="http://www.opengis.net/kml/2.2">
+  <Document>
+    <name>Never Summer Mountains</name>
+    <description/>
+    <Style id="icon-1207-labelson-nodesc">
+      <IconStyle>
+        <scale>1.1</scale>
+        <Icon>
+          <href>https://www.gstatic.com/mapspro/images/stock/1207-fac-parking.png</href>
+        </Icon>
+      </IconStyle>
+      <BalloonStyle>
+        <text><![CDATA[<h3>$[name]</h3>]]></text>
+      </BalloonStyle>
+    </Style>
+    <Style id="icon-1377-labelson-nodesc">
+      <IconStyle>
+        <scale>1.1</scale>
+        <Icon>
+          <href>https://www.gstatic.com/mapspro/images/stock/1377-rec-mountain.png</href>
+        </Icon>
+      </IconStyle>
+      <BalloonStyle>
+        <text><![CDATA[<h3>$[name]</h3>]]></text>
+      </BalloonStyle>
+    </Style>
+    <Style id="icon-503-DB4436-labelson-nodesc">
+      <IconStyle>
+        <color>ff3644db</color>
+        <scale>1.1</scale>
+        <Icon>
+          <href>https://www.gstatic.com/mapspro/images/stock/503-wht-blank_maps.png</href>
+        </Icon>
+        <hotSpot x="16" xunits="pixels" y="32" yunits="insetPixels"/>
+      </IconStyle>
+      <BalloonStyle>
+        <text><![CDATA[<h3>$[name]</h3>]]></text>
+      </BalloonStyle>
+    </Style>
+    <Style id="line-4186F0-3325-nodesc-normal">
+      <LineStyle>
+        <color>fff08641</color>
+        <width>3.325</width>
+      </LineStyle>
+      <BalloonStyle>
+        <text><![CDATA[<h3>$[name]</h3>]]></text>
+      </BalloonStyle>
+    </Style>
+    <Style id="line-4186F0-3325-nodesc-highlight">
+      <LineStyle>
+        <color>fff08641</color>
+        <width>4.9875</width>
+      </LineStyle>
+      <BalloonStyle>
+        <text><![CDATA[<h3>$[name]</h3>]]></text>
+      </BalloonStyle>
+    </Style>
+    <StyleMap id="line-4186F0-3325-nodesc">
+      <Pair>
+        <key>normal</key>
+        <styleUrl>#line-4186F0-3325-nodesc-normal</styleUrl>
+      </Pair>
+      <Pair>
+        <key>highlight</key>
+        <styleUrl>#line-4186F0-3325-nodesc-highlight</styleUrl>
+      </Pair>
+    </StyleMap>
+    <Style id="line-DB4436-3131-nodesc-normal">
+      <LineStyle>
+        <color>ff3644db</color>
+        <width>3.131</width>
+      </LineStyle>
+      <BalloonStyle>
+        <text><![CDATA[<h3>$[name]</h3>]]></text>
+      </BalloonStyle>
+    </Style>
+    <Style id="line-DB4436-3131-nodesc-highlight">
+      <LineStyle>
+        <color>ff3644db</color>
+        <width>4.6965</width>
+      </LineStyle>
+      <BalloonStyle>
+        <text><![CDATA[<h3>$[name]</h3>]]></text>
+      </BalloonStyle>
+    </Style>
+    <StyleMap id="line-DB4436-3131-nodesc">
+      <Pair>
+        <key>normal</key>
+        <styleUrl>#line-DB4436-3131-nodesc-normal</styleUrl>
+      </Pair>
+      <Pair>
+        <key>highlight</key>
+        <styleUrl>#line-DB4436-3131-nodesc-highlight</styleUrl>
+      </Pair>
+    </StyleMap>
+    <Style id="line-DB4436-3519-nodesc-normal">
+      <LineStyle>
+        <color>ff3644db</color>
+        <width>3.519</width>
+      </LineStyle>
+      <BalloonStyle>
+        <text><![CDATA[<h3>$[name]</h3>]]></text>
+      </BalloonStyle>
+    </Style>
+    <Style id="line-DB4436-3519-nodesc-highlight">
+      <LineStyle>
+        <color>ff3644db</color>
+        <width>5.2785</width>
+      </LineStyle>
+      <BalloonStyle>
+        <text><![CDATA[<h3>$[name]</h3>]]></text>
+      </BalloonStyle>
+    </Style>
+    <StyleMap id="line-DB4436-3519-nodesc">
+      <Pair>
+        <key>normal</key>
+        <styleUrl>#line-DB4436-3519-nodesc-normal</styleUrl>
+      </Pair>
+      <Pair>
+        <key>highlight</key>
+        <styleUrl>#line-DB4436-3519-nodesc-highlight</styleUrl>
+      </Pair>
+    </StyleMap>
+    <Folder>
+      <name>Untitled layer</name>
+      <Placemark>
+        <name>1 - East Bowls</name>
+        <styleUrl>#line-4186F0-3325-nodesc</styleUrl>
+        <LineString>
+          <tessellate>1</tessellate>
+          <coordinates>
+            -105.9013796,40.4096403,0
+            -105.8990622,40.4084639,0
+            -105.8948135,40.4080064,0
+            -105.8923244,40.4088887,0
+            -105.8893204,40.4079084,0
+            -105.8870459,40.4070261,0
+            -105.8857155,40.4058496,0
+            -105.8845139,40.4052614,0
+          </coordinates>
+        </LineString>
+      </Placemark>
+      <Placemark>
+        <name>Approach from Grand Ditch</name>
+        <styleUrl>#line-DB4436-3131-nodesc</styleUrl>
+        <LineString>
+          <tessellate>1</tessellate>
+          <coordinates>
+            -105.8743858,40.4085129,0
+            -105.8748794,40.4085456,0
+            -105.8765745,40.4083822,0
+            -105.8779693,40.4080064,0
+            -105.8790636,40.4075162,0
+            -105.879643,40.4067646,0
+            -105.8798575,40.4055719,0
+          </coordinates>
+        </LineString>
+      </Placemark>
+      <Placemark>
+        <name/>
+        <styleUrl>#line-DB4436-3131-nodesc</styleUrl>
+        <LineString>
+          <tessellate>1</tessellate>
+          <coordinates>
+            -105.8798575,40.4055719,0
+            -105.8804798,40.4048202,0
+            -105.8812308,40.4040523,0
+            -105.8823895,40.4036601,0
+            -105.8826256,40.4031699,0
+            -105.8832049,40.4028758,0
+            -105.8849645,40.4016993,0
+            -105.8866167,40.4012254,0
+            -105.8883119,40.4003594,0
+            -105.8898139,40.3999018,0
+            -105.8908653,40.4001469,0
+            -105.8914018,40.4005881,0
+            -105.8911228,40.4013071,0
+          </coordinates>
+        </LineString>
+      </Placemark>
+      <Placemark>
+        <name>Colorado River Trailhead</name>
+        <styleUrl>#icon-1207-labelson-nodesc</styleUrl>
+        <Point>
+          <coordinates>
+            -105.8489209,40.4013684,0
+          </coordinates>
+        </Point>
+      </Placemark>
+      <Placemark>
+        <name>Snow shortcut</name>
+        <styleUrl>#line-DB4436-3131-nodesc</styleUrl>
+        <LineString>
+          <tessellate>1</tessellate>
+          <coordinates>
+            -105.8552241,40.4030882,0
+            -105.8563614,40.4025327,0
+            -105.8572626,40.4032189,0
+            -105.8580565,40.4027287,0
+            -105.8588934,40.4033006,0
+            -105.8599019,40.4024346,0
+            -105.8611035,40.4030392,0
+            -105.8618546,40.4023856,0
+            -105.8624125,40.4031536,0
+          </coordinates>
+        </LineString>
+      </Placemark>
+      <Placemark>
+        <name>Snow shortcut</name>
+        <styleUrl>#line-DB4436-3519-nodesc</styleUrl>
+        <LineString>
+          <tessellate>1</tessellate>
+          <coordinates>
+            -105.8624554,40.403031,0
+            -105.865674,40.4056536,0
+            -105.8690643,40.4069934,0
+            -105.8731413,40.4083332,0
+            -105.8742464,40.4085211,0
+          </coordinates>
+        </LineString>
+      </Placemark>
+      <Placemark>
+        <name><![CDATA[Mount Mahler 12,493']]></name>
+        <styleUrl>#icon-1377-labelson-nodesc</styleUrl>
+        <Point>
+          <coordinates>
+            -105.9093189,40.4716,0
+          </coordinates>
+        </Point>
+      </Placemark>
+      <Placemark>
+        <name>Point 44</name>
+        <styleUrl>#icon-503-DB4436-labelson-nodesc</styleUrl>
+        <Point>
+          <coordinates>
+            -105.8706716,40.1651368,0
+          </coordinates>
+        </Point>
+      </Placemark>
+    </Folder>
+  </Document>
+</kml>
