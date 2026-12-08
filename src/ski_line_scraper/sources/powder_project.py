@@ -8,17 +8,22 @@ Cache keys:
     sitemap-trails-<n>.xml  each trails sitemap listed in it (index): every route worldwide
                             as https://www.powderproject.com/trail/<id>/<slug>
     routes/<id>.json        https://www.powderproject.com/api/v2/routes/<id> (item)
+    pages/<id>.html         the route page https://www.powderproject.com/trail/<id>/<slug>
+                            as listed in the sitemap (item), for its statistics and text
 
-Indexes are re-fetched every run; routes are fetched once, so a crawl (17-33 hours for
-every route worldwide) resumes where it stopped. Region filtering happens in `build`.
+Indexes are re-fetched every run; each route's JSON, then its page, is fetched once, so a
+crawl (two requests per route, so 34-66 hours for every route worldwide) resumes where
+it stopped. Region filtering happens in `build`.
 
 Kinds: a route the API draws as a ride (`drawRide` = 1, surface "Doubletrack") is an
 Ascent; every other route (ski lines: `drawTrail` = 1, surface "Singletrack") is a
 Descent. Each route's start point is also a Trailhead, titled "<route title> trailhead".
-Titles and the route page URL only for now (no description text).
+A route's description is its page's statistics and text (see `powder_project_pages`),
+then the page URL; its Trailhead carries the URL only.
 
 Shape keys: `<id>` for the route and `<id>-trailhead` for its start point.
 Routes listed in the sitemaps but not fetched yet are left out and counted in the report.
+Routes whose JSON is cached but page is not are kept without text, and counted too.
 """
 
 import json
@@ -34,6 +39,7 @@ from ski_line_scraper.cache import SourceCache
 from ski_line_scraper.fetch import FetchSession
 from ski_line_scraper.http import FetchPolicy
 from ski_line_scraper.model import Kind, ParseResult, Shape
+from ski_line_scraper.sources.powder_project_pages import page_text
 
 SITE = "https://www.powderproject.com"
 SITEMAP_URL = f"{SITE}/sitemap.xml"
@@ -50,6 +56,10 @@ def route_url(route_id: str) -> str:
 
 def route_key(route_id: str) -> str:
     return f"routes/{route_id}.json"
+
+
+def page_key(route_id: str) -> str:
+    return f"pages/{route_id}.html"
 
 
 class PowderProject:
@@ -75,22 +85,33 @@ class PowderProject:
     )
 
     def fetch(self, session: FetchSession) -> None:
-        for route_id, _ in _routes(session.index):
+        for route_id, page_url in _routes(session.index):
             session.item(route_url(route_id), route_key(route_id))
+            session.item(page_url, page_key(route_id))
 
     def parse(self, cache: SourceCache) -> ParseResult:
         shapes: list[Shape] = []
-        unfetched = 0
+        unfetched = pageless = 0
         for route_id, page_url in _routes(lambda _url, key: cache.read(key)):
             if not cache.has(route_key(route_id)):
                 unfetched += 1
                 continue
             feature = json.loads(cache.read(route_key(route_id)))
-            shapes += _route_shapes(route_id, page_url, feature)
+            text = ""
+            if cache.has(page_key(route_id)):
+                text = page_text(cache.read(page_key(route_id)))
+            else:
+                pageless += 1
+            shapes += _route_shapes(route_id, page_url, feature, text)
         notes = []
         if unfetched:
             notes.append(
                 f"{unfetched} routes listed in the sitemaps are not fetched yet "
+                "(run `ski-lines fetch` to continue)"
+            )
+        if pageless:
+            notes.append(
+                f"{pageless} routes have no text because their pages are not fetched yet "
                 "(run `ski-lines fetch` to continue)"
             )
         return ParseResult(shapes=shapes, notes=notes)
@@ -115,12 +136,12 @@ def _locs(xml: bytes) -> list[str]:
     return [(loc.text or "").strip() for loc in root.iterfind(".//s:loc", _SITEMAP_NS)]
 
 
-def _route_shapes(route_id: str, page_url: str, feature: dict[str, Any]) -> list[Shape]:
+def _route_shapes(route_id: str, page_url: str, feature: dict[str, Any], text: str) -> list[Shape]:
     props = feature["properties"]
     title = str(props.get("title") or f"Route {route_id}")
     geometry: BaseGeometry = shape(feature["geometry"])
     kind = Kind.ASCENT if props.get("drawRide") == 1 else Kind.DESCENT
-    shapes = [Shape(kind, title, geometry, key=route_id, url=page_url)]
+    shapes = [Shape(kind, title, geometry, key=route_id, description=text, url=page_url)]
     lon, lat = props["start"][:2]
     shapes.append(
         Shape(

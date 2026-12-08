@@ -27,8 +27,9 @@ uv run ski-lines build   # offline: cache + config -> output/<region>/<source>.g
   downloaded only once, so an interrupted fetch resumes where it stopped.
   `fetch --refresh` re-downloads cached items too, for every Source;
   `fetch --refresh <source>` (e.g. `backcountry-recon`) does so for that Source only.
-- Powder Project is collected under ADR-0001: one request per 60 s, so the first full
-  crawl (every route worldwide) takes roughly 17-33 hours. Interrupt it at any time and
+- Powder Project is collected under ADR-0001: one request per 60 s, and two per route
+  (its geometry and its page, for the text and statistics), so the first full crawl
+  (every route worldwide) takes roughly 34-66 hours. Interrupt it at any time and
   run `fetch` again to continue; `build` uses whatever routes are cached so far and the
   report says how many are still missing.
 - `build` never touches the network. It keeps only shapes inside each Region's boundary,
