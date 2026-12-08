@@ -2,8 +2,13 @@
 
 The fixture cache (tests/fixtures/cache/front-range-skimo/) is trimmed from recorded
 responses: the sitemap (toll, evans, mount-mahler plus -old and blog pages), the shared
-CalTopo map 12M99 (six shapes and markers), the three peak pages and the two Google My
+CalTopo map 12M99 (seven shapes and markers), the three peak pages and the two Google My
 Maps KMLs they link to (Evans by a My Maps link, Mount Mahler by a Drive link).
+
+The peak pages keep their "+ ROUTES" sections: Toll has one route, Evans four numbered
+routes under a shared "1, 2, 3, 4 – North Face" heading with no Rating lines, Mount
+Mahler three routes after a shared approach. The Mount Mahler My Maps ("Never Summer
+Mountains") also holds lines for neighbouring peaks, such as "1 - East Bowls".
 """
 
 import json
@@ -112,7 +117,9 @@ def test_report_counts_every_shape_from_both_maps_and_caltopo_folders_are_not_wr
 ) -> None:
     report = build(workdir)
 
-    assert report == "Colorado / Front Range Skimo: 7 Descent, 8 Ascent, 5 Trailhead, 3 Landmark\n"
+    assert report.splitlines()[0] == (
+        "Colorado / Front Range Skimo: 12 Descent, 8 Ascent, 5 Trailhead, 3 Landmark"
+    )
     found = titles(colorado_frsm(workdir))
     assert not found & {"Indian Peaks - Blue Lake Zone", "Summit County"}
 
