@@ -8,6 +8,7 @@ import pytest
 from ski_line_scraper.cli import main
 from ski_line_scraper.config import load_config
 from ski_line_scraper.model import Kind
+from ski_line_scraper.sources.powder_project import SITEMAP_URL
 from tests.support import FIXTURE_CACHE, REPO, write_test_config
 from tests.test_fetch import BCR_INDEX_URL, FakeClock, FakeTransport
 
@@ -62,7 +63,8 @@ def test_fetch_refresh_of_an_unknown_source_names_the_known_ones(
 def test_fetch_refresh_all_or_one_source(tmp_path: Path, refresh: list[str]) -> None:
     config = write_test_config(tmp_path)
     clock = FakeClock()
-    transport = FakeTransport(clock, {BCR_INDEX_URL: b"<kml/>"})
+    empty_sitemap = b'<sitemapindex xmlns="http://www.sitemaps.org/schemas/sitemap/0.9"/>'
+    transport = FakeTransport(clock, {BCR_INDEX_URL: b"<kml/>", SITEMAP_URL: empty_sitemap})
 
     assert main(["fetch", *refresh, "--config", str(config)], transport, clock) == 0
 
