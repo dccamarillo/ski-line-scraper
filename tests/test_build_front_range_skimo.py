@@ -124,14 +124,109 @@ def test_report_counts_every_shape_from_both_maps_and_caltopo_folders_are_not_wr
     assert not found & {"Indian Peaks - Blue Lake Zone", "Summit County"}
 
 
-def test_my_maps_shapes_link_to_the_peak_page_that_links_their_map(workdir: Path) -> None:
+def test_my_maps_approaches_and_markers_link_to_the_peak_page_that_links_their_map(
+    workdir: Path,
+) -> None:
     build(workdir)
 
-    descriptions = {
+    found = descriptions(workdir)
+    assert found["Approach from Summit Lake"] == "https://www.frontrangeskimo.com/evans"
+    assert found["Summit Lake Trailhead"] == "https://www.frontrangeskimo.com/evans"
+    assert found["Snow shortcut"] == "https://www.frontrangeskimo.com/mount-mahler"
+
+
+def descriptions(workdir: Path) -> dict[str, str]:
+    return {
         f["properties"]["title"]: f["properties"]["description"]
         for f in shapes(colorado_frsm(workdir))
     }
-    assert descriptions["3 - Diamond"] == "https://www.frontrangeskimo.com/evans"
-    assert descriptions["1 - East Bowls"] == "https://www.frontrangeskimo.com/mount-mahler"
-    # Which peak a CalTopo shape belongs to is left to route matching.
-    assert descriptions["Mount Toll Southeast Face"] == ""
+
+
+def test_a_caltopo_shape_named_after_its_peak_and_route_gets_the_route_text(
+    workdir: Path,
+) -> None:
+    build(workdir)
+
+    assert descriptions(workdir)["Mount Toll Southeast Face"] == (
+        "1 – Southeast Face\n"
+        "Rating: II, D7\n"
+        "Season: Spring, Summer\n"
+        "Exposure: Southeast\n"
+        "Vertical: 1,660’\n"
+        "Approach Elevations: 10,080' - 12,979'\n"
+        "Approach Distance: From Mitchell Lake TH: 3.5 miles, From Brainard Lake Gateway TH:"
+        " 7 miles\n"
+        "\n"
+        "The Southeast Face of Mt Toll is the classic Indian Peaks descent. It is sought by"
+        " many Front Range skiers and if you are skiing this on a weekend day during the spring"
+        " do not expect a solo wilderness adventure. You may even encounter skiers that are"
+        " camped at the summit! This route can be skied well into the summer. Mt Toll is a"
+        " great introduction to ski mountaineering including a descent directly from the"
+        " summit, a wide face for big turns and beautiful views of the Indian Peaks.\n"
+        "\n"
+        "Ski or hike approximately 2.5 miles to Blue Lake from the Mitchell Lake Trailhead."
+        " The Mitchell Lake and Blue Lake summer trail will lead you to Blue Lake, but it can"
+        " be hard to follow when the trail is covered in snow. An alternative is to skirt to"
+        " southwest side of Mitchell Lake and proceed west and southwest through low angle and"
+        " open terrain to regain the approximate line of the trail. If Blue Lake is frozen,"
+        " carefully ski across it to the base of a wide and low angle couloir at the southwest"
+        " corner of the lake. From here, make several switchbacks to the bowl at 12,000’ below"
+        " the South Face of Mt Toll. Climb the South Face to the summit.\n"
+        "\n"
+        "https://www.frontrangeskimo.com/toll"
+    )
+
+
+def test_generic_names_do_not_match_a_route_on_another_peak(workdir: Path) -> None:
+    build(workdir)
+
+    found = descriptions(workdir)
+    # On the shared CalTopo map, in Toll's folder, but not naming Toll: another peak's face.
+    assert found["Southeast Face"] == ""
+    # On Mount Mahler's My Maps, which also draws its neighbours: route 1 is Lake Agnes Bowl.
+    assert found["1 - East Bowls"] == ""
+    assert found["1 - South Face"] == ""
+    assert found["1 Lake Agnes Bowl"].startswith("1 – Lake Agnes Bowl\nRating: II* D5\n")
+
+
+def test_routes_under_a_shared_heading_get_its_stats_and_shared_approach(workdir: Path) -> None:
+    build(workdir)
+
+    diamond = descriptions(workdir)["3 - Diamond"]
+    # Its own heading (rating in brackets: Evans has no Rating lines) and paragraph first.
+    assert diamond.startswith("3- Diamond Couloir (I D6)\n\nThe Diamond Couloir is a great line")
+    # Then the "1, 2, 3, 4 – North Face" heading's stats and shared approach.
+    assert (
+        "\n\n1, 2, 3, 4 – North Face\n"
+        "Season: Spring, Summer\n"
+        "Exposure: North\n"
+        "Vertical: 700' - 1,000'\n"
+        "Approach Elevations: 12,850' - 14,265'\n"
+        "Approach Distance: From Summit Lake TH: 1 mile\n"
+        "\n"
+        "Shared approach to the bowl at 13,280’\n"
+        "\n"
+        "There are numerous climbs"
+    ) in diamond
+    assert diamond.endswith("\n\nhttps://www.frontrangeskimo.com/evans")
+    assert "Apron Bowl (I D4)" not in diamond
+
+
+def test_unmatched_shapes_stay_title_only_and_are_reported_with_unmatched_route_text(
+    workdir: Path,
+) -> None:
+    report = build(workdir)
+
+    assert descriptions(workdir)["4- Summit Lake Bowl"] == ""
+    assert report.split("\n\n", 1)[1] == (
+        "Front Range Skimo:\n"
+        "  - unmatched shape: Pawnee Couloir [caltopo/7737685b-bdf3-447a-a567-3f49291fc0a3]\n"
+        "  - unmatched shape: Southeast Face [caltopo/a25873d2-b811-4d65-95c3-29bf55949fab]\n"
+        "  - unmatched shape: 4- Summit Lake Bowl"
+        " [mymaps/znBCC7UUSsGY.kGmvwI_qPfks/4-summit-lake-bowl-850493eb]\n"
+        "  - unmatched shape: 1 - East Bowls"
+        " [mymaps/1sAzEWpZ16VuCI2R7O0w_GRF_9BY/1-east-bowls-1d729c5e]\n"
+        "  - unmatched shape: 1 - South Face"
+        " [mymaps/1sAzEWpZ16VuCI2R7O0w_GRF_9BY/1-south-face-fbcbc533]\n"
+        "  - unmatched route text: Apron Bowl [evans#4]\n"
+    )

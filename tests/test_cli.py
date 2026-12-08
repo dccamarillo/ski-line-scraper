@@ -26,6 +26,17 @@ def test_build_prints_the_report(tmp_path: Path, capsys: pytest.CaptureFixture[s
         "\n"
         "Backcountry Recon:\n"
         "  - Dogleg [dogleg-fb8db722]: Descent by geometry (width 96 m, elongation 7.9)\n"
+        "\n"
+        "Front Range Skimo:\n"
+        "  - unmatched shape: Pawnee Couloir [caltopo/7737685b-bdf3-447a-a567-3f49291fc0a3]\n"
+        "  - unmatched shape: Southeast Face [caltopo/a25873d2-b811-4d65-95c3-29bf55949fab]\n"
+        "  - unmatched shape: 4- Summit Lake Bowl"
+        " [mymaps/znBCC7UUSsGY.kGmvwI_qPfks/4-summit-lake-bowl-850493eb]\n"
+        "  - unmatched shape: 1 - East Bowls"
+        " [mymaps/1sAzEWpZ16VuCI2R7O0w_GRF_9BY/1-east-bowls-1d729c5e]\n"
+        "  - unmatched shape: 1 - South Face"
+        " [mymaps/1sAzEWpZ16VuCI2R7O0w_GRF_9BY/1-south-face-fbcbc533]\n"
+        "  - unmatched route text: Apron Bowl [evans#4]\n"
     )
 
 
