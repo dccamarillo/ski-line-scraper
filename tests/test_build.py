@@ -26,7 +26,7 @@ def workdir(tmp_path: Path) -> Path:
 
 
 def build(workdir: Path) -> str:
-    return run_build(load_config(workdir / "config.toml"))
+    return run_build(load_config(workdir / "config.toml"), [BackcountryRecon()])
 
 
 class StubSource:

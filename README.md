@@ -4,7 +4,7 @@ Collects backcountry ski terrain published by third-party **Sources** and turns 
 CalTopo-style GeoJSON, one file per **Region** × **Source**, for importing by hand into a
 CalTopo map (see `GLOSSARY.md` for the vocabulary and `docs/adr/` for decisions).
 
-Sources so far: Backcountry Recon.
+Sources so far: Backcountry Recon, Powder Project.
 
 ## Setup
 
@@ -25,6 +25,10 @@ uv run ski-lines build   # offline: cache + config -> output/<region>/<source>.g
   User-Agent, and per-Source denylisted URLs that are never requested. Index resources
   (e.g. Backcountry Recon's `Index.kml`) are re-downloaded every run; individual items are
   downloaded only once, so an interrupted fetch resumes where it stopped.
+- Powder Project is collected under ADR-0001: one request per 60 s, so the first full
+  crawl (every route worldwide) takes roughly 17-33 hours. Interrupt it at any time and
+  run `fetch` again to continue; `build` uses whatever routes are cached so far and the
+  report says how many are still missing.
 - `build` never touches the network. It keeps only shapes inside each Region's boundary,
   styles them by kind from `config.toml`, writes `output/<region>/<source>.geojson` and
   prints a report (also saved to `output/report.txt`). If the cache is missing data it
