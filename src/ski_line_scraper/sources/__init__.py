@@ -51,5 +51,6 @@ class Source(Protocol):
 
 def all_sources() -> list[Source]:
     from ski_line_scraper.sources.backcountry_recon import BackcountryRecon
+    from ski_line_scraper.sources.powder_project import PowderProject
 
-    return [BackcountryRecon()]
+    return [BackcountryRecon(), PowderProject()]
