@@ -12,6 +12,7 @@ from ski_line_scraper.config import load_config
 from ski_line_scraper.fetch import FetchSession, UnknownSourceError, run_fetch
 from ski_line_scraper.http import DeniedPathError, FetchError, FetchPolicy, Response
 from ski_line_scraper.model import ParseResult
+from ski_line_scraper.overrides import SourceOverrides
 from ski_line_scraper.sources.backcountry_recon import BackcountryRecon
 from tests.support import FIXTURE_CACHE, write_test_config
 
@@ -73,7 +74,7 @@ class ListingSource:
         for url in index.decode().split():
             session.item(url, "items/" + url.rsplit("/", 1)[-1])
 
-    def parse(self, cache: SourceCache) -> ParseResult:
+    def parse(self, cache: SourceCache, overrides: SourceOverrides) -> ParseResult:
         return ParseResult(shapes=[])
 
 

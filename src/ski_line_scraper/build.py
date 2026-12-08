@@ -32,16 +32,11 @@ def run_build(config: Config, sources: Sequence[Source] | None = None) -> str:
     Raises `MissingCacheError` before writing anything if the cache lacks data.
     """
     sources = all_sources() if sources is None else sources
-    parsed = [
-        (
-            source,
-            apply_kinds(
-                source.parse(SourceCache(config.cache_dir, source.name)),
-                config.overrides.for_source(source.name),
-            ),
-        )
-        for source in sources
-    ]
+    parsed = []
+    for source in sources:
+        overrides = config.overrides.for_source(source.name)
+        result = source.parse(SourceCache(config.cache_dir, source.name), overrides)
+        parsed.append((source, apply_kinds(result, overrides)))
 
     lines = []
     for region in config.regions:

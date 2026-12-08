@@ -33,7 +33,8 @@ and are not written; they, and the peak pages linking to a shape's map, are kept
 Route text (see `front_range_skimo_routes`) is matched to Descents by `match_routes`:
 matched shapes get the route's full text and its peak page URL, unmatched Descents keep
 their title only, and both unmatched shapes and unmatched route text go in the report.
-Match overrides (shape key -> route id ``<page slug>#<number>``, or None) win.
+Match overrides (``[front-range-skimo.match]`` in the overrides file: shape key -> route
+id ``<page slug>#<number>``, or "" for no match) win.
 
 Shape keys: ``caltopo/<feature id>`` for the CalTopo map (CalTopo's own stable id), and
 ``mymaps/<mid>/<slug>-<hash>`` for My Maps, where `slug` is the placemark name lowercased
@@ -60,6 +61,7 @@ from ski_line_scraper.cache import SourceCache
 from ski_line_scraper.fetch import FetchSession
 from ski_line_scraper.http import FetchPolicy
 from ski_line_scraper.model import Kind, ParseResult, Shape
+from ski_line_scraper.overrides import SourceOverrides
 from ski_line_scraper.sources.front_range_skimo_routes import (
     RouteText,
     name_score,
@@ -183,14 +185,10 @@ class FrontRangeSkimo:
                     fetched.add(mid)
                     session.item(my_maps_url(mid), my_maps_key(mid))
 
-    def __init__(self, match_overrides: Mapping[str, str | None] | None = None) -> None:
-        """`match_overrides` maps a shape key to the route id it must match, or None."""
-        self.match_overrides = dict(match_overrides or {})
-
-    def parse(self, cache: SourceCache) -> ParseResult:
+    def parse(self, cache: SourceCache, overrides: SourceOverrides) -> ParseResult:
         pages = self.pages(cache)
         drawn, notes = self.drawn_shapes(cache, pages)
-        matches = match_routes(drawn, pages, self.match_overrides)
+        matches = match_routes(drawn, pages, overrides.matches)
         shapes = []
         for d in drawn:
             route = matches.by_shape.get(d.shape.key)
