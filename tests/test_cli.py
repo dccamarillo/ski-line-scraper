@@ -8,7 +8,7 @@ import pytest
 from ski_line_scraper.cli import main
 from ski_line_scraper.config import load_config
 from ski_line_scraper.model import Kind
-from ski_line_scraper.sources.powder_project import SITEMAP_URL
+from ski_line_scraper.sources import front_range_skimo, powder_project
 from tests.support import FIXTURE_CACHE, REPO, write_test_config
 from tests.test_fetch import BCR_INDEX_URL, FakeClock, FakeTransport
 
@@ -65,7 +65,15 @@ def test_fetch_refresh_all_or_one_source(tmp_path: Path, refresh: list[str]) -> 
     config = write_test_config(tmp_path)
     clock = FakeClock()
     empty_sitemap = b'<sitemapindex xmlns="http://www.sitemaps.org/schemas/sitemap/0.9"/>'
-    transport = FakeTransport(clock, {BCR_INDEX_URL: b"<kml/>", SITEMAP_URL: empty_sitemap})
+    transport = FakeTransport(
+        clock,
+        {
+            BCR_INDEX_URL: b"<kml/>",
+            powder_project.SITEMAP_URL: empty_sitemap,
+            front_range_skimo.SITEMAP_URL: empty_sitemap,
+            front_range_skimo.caltopo_url(front_range_skimo.CALTOPO_MAP_ID): b"{}",
+        },
+    )
 
     assert main(["fetch", *refresh, "--config", str(config)], transport, clock) == 0
 
