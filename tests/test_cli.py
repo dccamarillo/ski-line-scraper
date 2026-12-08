@@ -20,7 +20,7 @@ def test_build_prints_the_report(tmp_path: Path, capsys: pytest.CaptureFixture[s
     assert main(["build", "--config", str(config)]) == 0
 
     assert capsys.readouterr().out == (
-        "Colorado / Backcountry Recon: 1 Zone, 1 Hazard, 4 Landmark\n"
+        "Colorado / Backcountry Recon: 2 Descent, 1 Hazard, 3 Landmark\n"
         "Colorado / Powder Project: 1 Descent, 1 Ascent, 2 Trailhead\n"
         "Colorado / Front Range Skimo: 7 Descent, 8 Ascent, 5 Trailhead, 3 Landmark\n"
     )
