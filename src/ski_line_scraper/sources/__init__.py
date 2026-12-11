@@ -1,7 +1,7 @@
 """Sources: the third-party websites the tool collects from.
 
-Every Source implements the `Source` protocol. To add one, write a module here and list
-an instance in `ALL_SOURCES`; nothing else in the tool needs to change.
+Every Source implements the `Source` protocol. To add one, write a module here and add
+an instance to `all_sources()`; nothing else in the tool needs to change.
 """
 
 from typing import TYPE_CHECKING, Protocol

@@ -189,15 +189,7 @@ class FrontRangeSkimo:
         pages = self.pages(cache)
         drawn, notes = self.drawn_shapes(cache, pages)
         matches = match_routes(drawn, pages, overrides.matches)
-        shapes = []
-        for d in drawn:
-            route = matches.by_shape.get(d.shape.key)
-            if route is not None:
-                shapes.append(replace(d.shape, description=route.text, url=route.page_url))
-            elif d.shape.key in matches.unmatched_shapes:
-                shapes.append(replace(d.shape, description="", url=None))
-            else:
-                shapes.append(d.shape)
+        shapes = [matches.apply(drawn_shape.shape) for drawn_shape in drawn]
         notes += matches.notes
         return ParseResult(shapes=shapes, notes=notes)
 
@@ -286,6 +278,15 @@ class RouteMatches:
     unmatched_routes: list[RouteText]
     notes: list[str]
 
+    def apply(self, shape: Shape) -> Shape:
+        """`shape` with its matched route's text and page URL, or title-only if unmatched."""
+        route = self.by_shape.get(shape.key)
+        if route is not None:
+            return replace(shape, description=route.text, url=route.page_url)
+        if shape.key in self.unmatched_shapes:
+            return replace(shape, description="", url=None)
+        return shape
+
 
 def match_routes(
     drawn: Sequence[DrawnShape],
@@ -310,24 +311,24 @@ def match_routes(
     by_shape: dict[str, RouteText] = {}
     unmatched: list[str] = []
     notes: list[str] = []
-    for d in drawn:
-        key = d.shape.key
+    for drawn_shape in drawn:
+        key = drawn_shape.shape.key
         if key in overrides:
             forced = overrides[key]
             if forced is None:
                 route = None
             elif (route := routes.get(forced)) is None:
                 notes.append(f"match override [{key}] = {forced}: names no route")
-        elif d.shape.kind is Kind.DESCENT:
-            route = _best_route(d)
+        elif drawn_shape.shape.kind is Kind.DESCENT:
+            route = _best_route(drawn_shape)
         else:
             continue
         if route is None:
             unmatched.append(key)
-            notes.append(f"unmatched shape: {d.shape.title} [{key}]")
+            notes.append(f"unmatched shape: {drawn_shape.shape.title} [{key}]")
         else:
             by_shape[key] = route
-    keys = {d.shape.key for d in drawn}
+    keys = {drawn_shape.shape.key for drawn_shape in drawn}
     notes += [
         f"match override [{key}] = {forced or '""'}: matches no shape"
         for key, forced in overrides.items()
@@ -339,12 +340,12 @@ def match_routes(
     return RouteMatches(by_shape, unmatched, unmatched_routes, notes)
 
 
-def _best_route(d: DrawnShape) -> RouteText | None:
-    number, name = shape_number_and_name(d.shape.title)
-    context = set(words(d.shape.title)) | set(words(d.folder or ""))
-    shared = d.shared_map or len(d.pages) > 1
+def _best_route(drawn_shape: DrawnShape) -> RouteText | None:
+    number, name = shape_number_and_name(drawn_shape.shape.title)
+    context = set(words(drawn_shape.shape.title)) | set(words(drawn_shape.folder or ""))
+    shared = drawn_shape.shared_map or len(drawn_shape.pages) > 1
     scored: list[tuple[float, RouteText]] = []
-    for page in d.pages:
+    for page in drawn_shape.pages:
         peak = peak_words(page.peak)
         if shared and not (peak and peak <= context):
             continue
@@ -520,9 +521,11 @@ def _slug_hash(name: str, geometry: BaseGeometry) -> str:
 def _unique_keys(drawn: Sequence[DrawnShape]) -> list[DrawnShape]:
     seen: dict[str, int] = {}
     result = []
-    for d in drawn:
-        seen[d.shape.key] = seen.get(d.shape.key, 0) + 1
-        if seen[d.shape.key] > 1:
-            d = replace(d, shape=replace(d.shape, key=f"{d.shape.key}-{seen[d.shape.key]}"))
-        result.append(d)
+    for drawn_shape in drawn:
+        key = drawn_shape.shape.key
+        seen[key] = seen.get(key, 0) + 1
+        if seen[key] > 1:
+            renamed = replace(drawn_shape.shape, key=f"{key}-{seen[key]}")
+            drawn_shape = replace(drawn_shape, shape=renamed)
+        result.append(drawn_shape)
     return result

@@ -16,7 +16,7 @@ crawl (two requests per route, so 34-66 hours for every route worldwide) resumes
 it stopped. Region filtering happens in `build`.
 
 Kinds: a route the API draws as a ride (`drawRide` = 1, surface "Doubletrack") is an
-Ascent; every other route (ski lines: `drawTrail` = 1, surface "Singletrack") is a
+Ascent; every other route (Descents: `drawTrail` = 1, surface "Singletrack") is a
 Descent. Each route's start point is also a Trailhead, titled "<route title> trailhead".
 A route's description is its page's statistics and text (see `powder_project_pages`),
 then the page URL; its Trailhead carries the URL only.

@@ -44,7 +44,8 @@ class SourceOverrides:
 
 @dataclass(frozen=True)
 class Overrides:
-    by_source: dict[str, SourceOverrides] = field(default_factory=dict)  # Source name ->
+    # Source name -> that Source's overrides
+    by_source: dict[str, SourceOverrides] = field(default_factory=dict)
 
     def for_source(self, name: str) -> SourceOverrides:
         return self.by_source.get(name, SourceOverrides())
