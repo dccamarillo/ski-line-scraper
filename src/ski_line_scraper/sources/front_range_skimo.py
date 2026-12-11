@@ -154,6 +154,7 @@ class DrawnShape:
 class FrontRangeSkimo:
     name = "front-range-skimo"
     title = "Front Range Skimo"
+    matches_route_text = True
     # robots.txt has no crawl delay; stay modest. Its disallowed paths are denylisted.
     policy = FetchPolicy(
         min_gap=5.0,

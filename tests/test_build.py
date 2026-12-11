@@ -36,6 +36,7 @@ class StubSource:
 
     name = "stub"
     title = "Stub"
+    matches_route_text = False
     policy = FetchPolicy(min_gap=0.0)
 
     def __init__(self, result: ParseResult) -> None:
@@ -343,3 +344,30 @@ def test_feature_ids_follow_the_shape_key_not_the_title(workdir: Path) -> None:
     run_build(config, [StubSource(ParseResult(shapes=[renamed]))])
 
     assert feature_ids(workdir)["Hut (renamed)"] == before
+
+
+def test_match_overrides_for_a_source_that_does_not_match_route_text_are_reported(
+    tmp_path: Path,
+) -> None:
+    config = write_test_config(tmp_path, '[stub.match]\nhut = "hut-page#1"\npeak = ""\n')
+    stub = StubSource(ParseResult(shapes=[landmark("Hut"), landmark("Peak")]))
+
+    report = run_build(load_config(config), [stub])
+
+    assert report == (
+        "Colorado / Stub: 2 Landmark\n"
+        "\n"
+        "Stub:\n"
+        "  - match override [hut] = hut-page#1: Stub has no route text to match\n"
+        '  - match override [peak] = "": Stub has no route text to match\n'
+    )
+
+
+def test_backcountry_recon_reports_match_overrides_instead_of_dropping_them(
+    workdir: Path,
+) -> None:
+    write_test_config(workdir, '[backcountry-recon.match]\n"dogleg" = "dogleg#1"\n')
+
+    report = build(workdir)
+
+    assert "  - match override [dogleg] = dogleg#1: Backcountry Recon has no route text" in report

@@ -92,6 +92,7 @@ _SAME_PAGE_MAX_DISTANCE = 3000.0
 class BackcountryRecon:
     name = "backcountry-recon"
     title = "Backcountry Recon"
+    matches_route_text = False
     # robots.txt is empty; stay modest anyway (bot-blocking plugins).
     policy = FetchPolicy(min_gap=5.0)
 

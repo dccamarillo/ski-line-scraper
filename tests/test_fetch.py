@@ -29,6 +29,7 @@ class ListingSource:
 
     name = "listing"
     title = "Listing"
+    matches_route_text = False
     index_url = "https://listing.example/index.txt"
 
     def __init__(self, min_gap: float = 0.0, denylist: tuple[str, ...] = ()) -> None:

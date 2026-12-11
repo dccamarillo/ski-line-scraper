@@ -31,6 +31,12 @@ class Source(Protocol):
         """Minimum gap between requests and denylisted URLs, enforced by the HTTP client."""
         ...
 
+    @property
+    def matches_route_text(self) -> bool:
+        """Whether `parse` uses match overrides (``[<name>.match]``) to pair shapes with
+        route text. If not, `build` reports any match overrides for this Source."""
+        ...
+
     def fetch(self, session: "FetchSession") -> None:
         """Download this Source's raw data through `session`.
 
@@ -44,8 +50,9 @@ class Source(Protocol):
         """Turn this Source's cached raw data into Shapes (plus report notes), offline.
 
         `overrides` are this Source's entries in the overrides file. Kind overrides are
-        applied by `build` afterwards; a Source uses only those it has a rule for (e.g.
-        match overrides) and reports the stale ones as notes.
+        applied by `build` afterwards. A Source that `matches_route_text` applies the
+        match overrides and reports the stale ones as notes; `build` reports them for
+        every other Source.
 
         Every Shape's `key` must be unique within the Source and stable across builds.
 

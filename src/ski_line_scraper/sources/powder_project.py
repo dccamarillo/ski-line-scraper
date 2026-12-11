@@ -66,6 +66,7 @@ def page_key(route_id: str) -> str:
 class PowderProject:
     name = "powder-project"
     title = "Powder Project"
+    matches_route_text = False
     # robots.txt: Crawl-delay 60, plus its Disallow list; the GPX download needs a login.
     policy = FetchPolicy(
         min_gap=60.0,

@@ -66,8 +66,9 @@ listing it as unmatched:
 "mymaps/znBCC7UUSsGY.kGmvwI_qPfks/4-summit-lake-bowl-850493eb" = ""
 ```
 
-Kind overrides work for every Source. The build report lists any override that no longer
-matches a shape, or names a route that no longer exists. The format is documented in `src/ski_line_scraper/overrides.py`.
+Kind overrides work for every Source; match overrides only for Front Range Skimo. The
+build report lists any override that no longer matches a shape, names a route that no
+longer exists, or is a match override for another Source. The format is documented in `src/ski_line_scraper/overrides.py`.
 
 ## Development
 
