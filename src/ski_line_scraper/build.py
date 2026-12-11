@@ -50,7 +50,7 @@ def run_build(config: Config, sources: Sequence[Source] | None = None) -> str:
         region_dir.mkdir(parents=True, exist_ok=True)
         for source, result in parsed:
             inside = [s for s in result.shapes if region.boundary.intersects(s.geometry)]
-            collection = feature_collection(source.title, inside, config.styles)
+            collection = feature_collection(source.title, inside, config.styles, source.caveat)
             (region_dir / f"{source.name}.geojson").write_text(json.dumps(collection, indent=1))
             counts = Counter(s.kind for s in inside)
             summary = ", ".join(f"{counts[k]} {k.label}" for k in Kind if counts[k])

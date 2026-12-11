@@ -154,6 +154,9 @@ class DrawnShape:
 class FrontRangeSkimo:
     name = "front-range-skimo"
     title = "Front Range Skimo"
+    caveat = (
+        "Front Range Skimo: lines are approximations, and are not intended for use as a GPX track."
+    )
     matches_route_text = True
     # robots.txt has no crawl delay; stay modest. Its disallowed paths are denylisted.
     policy = FetchPolicy(

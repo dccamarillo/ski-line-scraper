@@ -36,6 +36,7 @@ class StubSource:
 
     name = "stub"
     title = "Stub"
+    caveat = ""
     matches_route_text = False
     policy = FetchPolicy(min_gap=0.0)
 
@@ -238,7 +239,9 @@ def test_shapes_linking_a_zone_page_carry_its_full_text_then_the_page_url(
         "of Loveland Pass\n"
         "- Loveland Pass Summit *(Winter Only)\n"
         "\n"
-        "https://www.backcountryrecon.com/colorado/loveland-pass/dogleg/"
+        "https://www.backcountryrecon.com/colorado/loveland-pass/dogleg/\n"
+        "\n"
+        "Backcountry Recon: All Mapped Areas are Approximations."
     )
     assert shapes["N1"]["properties"]["description"] == (
         "Maroon Bowl is accessed from the gates along the hike to Highland Bowl. It ranges from "
@@ -248,17 +251,22 @@ def test_shapes_linking_a_zone_page_carry_its_full_text_then_the_page_url(
         "Trailheads:\n"
         "- T-Lazy-7: This is the Winter Closure for Maroon Creek Rd\n"
         "\n"
-        "https://www.backcountryrecon.com/colorado/elk-mountains/aspen/maroon-bowl/"
+        "https://www.backcountryrecon.com/colorado/elk-mountains/aspen/maroon-bowl/\n"
+        "\n"
+        "Backcountry Recon: All Mapped Areas are Approximations."
     )
 
 
-def test_shapes_without_a_zone_page_link_have_a_title_only_description(workdir: Path) -> None:
+def test_shapes_without_a_zone_page_link_have_only_the_caveat_as_description(
+    workdir: Path,
+) -> None:
     build(workdir)
 
     shapes = by_title(colorado_bcr(workdir))
     # Cliff Band has placemark text but no "More Info" link; Bridge has no description.
     for title in ("Cliff Band", "Herman Gulch Shuttle Parking", "Bridge", "Benchmark"):
-        assert shapes[title]["properties"]["description"] == "", title
+        description = shapes[title]["properties"]["description"]
+        assert description == "Backcountry Recon: All Mapped Areas are Approximations.", title
 
 
 def test_missing_zone_page_fails_with_a_message_to_run_fetch(workdir: Path) -> None:
@@ -371,3 +379,22 @@ def test_backcountry_recon_reports_match_overrides_instead_of_dropping_them(
     report = build(workdir)
 
     assert "  - match override [dogleg] = dogleg#1: Backcountry Recon has no route text" in report
+
+
+def test_a_sources_caveat_ends_every_description_of_its_shapes(workdir: Path) -> None:
+    stub = StubSource(
+        ParseResult(
+            shapes=[landmark("Both", "Steep.", "https://stub.example/both"), landmark("Neither")]
+        )
+    )
+    stub.caveat = "Stub shapes are rough sketches."
+
+    run_build(load_config(workdir / "config.toml"), [stub])
+
+    path = workdir / "output" / "colorado" / "stub.geojson"
+    shapes = by_title(json.loads(path.read_text()))
+    descriptions = {title: f["properties"]["description"] for title, f in shapes.items()}
+    assert descriptions == {
+        "Both": "Steep.\n\nhttps://stub.example/both\n\nStub shapes are rough sketches.",
+        "Neither": "Stub shapes are rough sketches.",
+    }

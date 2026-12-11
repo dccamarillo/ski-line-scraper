@@ -32,6 +32,12 @@ class Source(Protocol):
         ...
 
     @property
+    def caveat(self) -> str:
+        """A one-line warning from the Source, ending every one of its shapes' CalTopo
+        descriptions ("" for none)."""
+        ...
+
+    @property
     def matches_route_text(self) -> bool:
         """Whether `parse` uses match overrides (``[<name>.match]``) to pair shapes with
         route text. If not, `build` reports any match overrides for this Source."""

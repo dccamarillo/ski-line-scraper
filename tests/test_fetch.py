@@ -29,6 +29,7 @@ class ListingSource:
 
     name = "listing"
     title = "Listing"
+    caveat = ""
     matches_route_text = False
     index_url = "https://listing.example/index.txt"
 

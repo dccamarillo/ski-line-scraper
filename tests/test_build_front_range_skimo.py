@@ -135,11 +135,27 @@ def test_my_maps_approaches_and_markers_link_to_the_peak_page_that_links_their_m
     assert found["Snow shortcut"] == "https://www.frontrangeskimo.com/mount-mahler"
 
 
+CAVEAT = "Front Range Skimo: lines are approximations, and are not intended for use as a GPX track."
+
+
 def descriptions(workdir: Path) -> dict[str, str]:
-    return {
-        f["properties"]["title"]: f["properties"]["description"]
-        for f in shapes(colorado_frsm(workdir))
-    }
+    """Each shape's description, without the Source caveat that ends every one."""
+    result = {}
+    for f in shapes(colorado_frsm(workdir)):
+        description = f["properties"]["description"]
+        assert description.endswith(CAVEAT)
+        text = description.removesuffix(CAVEAT).removesuffix("\n\n")
+        result[f["properties"]["title"]] = text
+    return result
+
+
+def test_every_description_ends_with_the_front_range_skimo_caveat(workdir: Path) -> None:
+    build(workdir)
+
+    found = [f["properties"]["description"] for f in shapes(colorado_frsm(workdir))]
+    assert found
+    for description in found:
+        assert description == CAVEAT or description.endswith(f"\n\n{CAVEAT}")
 
 
 def test_a_caltopo_shape_named_after_its_peak_and_route_gets_the_route_text(

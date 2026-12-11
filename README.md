@@ -33,7 +33,9 @@ uv run ski-lines build   # offline: cache + config -> output/<region>/<source>.g
   run `fetch` again to continue; `build` uses whatever routes are cached so far and the
   report says how many are still missing.
 - `build` never touches the network. It keeps only shapes inside each Region's boundary,
-  styles them by kind from `config.toml`, writes `output/<region>/<source>.geojson` and
+  styles them by kind from `config.toml` (each description is the Source's text, its page
+  URL and, for Sources that publish one, their caveat, e.g. Backcountry Recon's "All
+  Mapped Areas are Approximations"), writes `output/<region>/<source>.geojson` and
   prints a report (also saved to `output/report.txt`). If the cache is missing data it
   fails and tells you to run `fetch`.
 

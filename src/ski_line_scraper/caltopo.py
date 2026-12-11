@@ -21,7 +21,7 @@ _NAMESPACE = uuid.UUID("6f1f5c1e-4f0a-4c39-9d43-2a0d1c6b8a11")
 
 
 def feature_collection(
-    folder_title: str, shapes: Sequence[Shape], styles: dict[Kind, Style]
+    folder_title: str, shapes: Sequence[Shape], styles: dict[Kind, Style], caveat: str = ""
 ) -> dict[str, Any]:
     folder_id = str(uuid.uuid5(_NAMESPACE, folder_title))
     features: list[dict[str, Any]] = [
@@ -52,7 +52,7 @@ def feature_collection(
                 "properties": {
                     "class": "Marker" if is_marker else "Shape",
                     "title": shape.title,
-                    "description": description(shape),
+                    "description": description(shape, caveat),
                     "folderId": folder_id,
                     **style,
                 },
@@ -61,6 +61,7 @@ def feature_collection(
     return {"type": "FeatureCollection", "features": features}
 
 
-def description(shape: Shape) -> str:
-    """The CalTopo description: the Source's text, then the Source page URL if any."""
-    return "\n\n".join(part for part in (shape.description, shape.url) if part)
+def description(shape: Shape, caveat: str = "") -> str:
+    """The CalTopo description: the Source's text, the Source page URL, then the Source's
+    caveat, each if any."""
+    return "\n\n".join(part for part in (shape.description, shape.url, caveat) if part)
