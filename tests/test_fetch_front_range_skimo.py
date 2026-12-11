@@ -8,8 +8,7 @@ from ski_line_scraper.build import run_build
 from ski_line_scraper.config import load_config
 from ski_line_scraper.fetch import run_fetch
 from ski_line_scraper.sources.front_range_skimo import FrontRangeSkimo
-from tests.support import FIXTURE_CACHE, write_test_config
-from tests.test_fetch import FakeClock, FakeTransport
+from tests.support import FIXTURE_CACHE, FakeClock, FakeTransport, write_test_config
 
 FIXTURES = FIXTURE_CACHE / "front-range-skimo"
 SITE = "https://www.frontrangeskimo.com"

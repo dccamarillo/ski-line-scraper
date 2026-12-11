@@ -1,7 +1,5 @@
 """Fetch seam: a scripted fake HTTP transport and a fake clock in, cache contents out."""
 
-from collections.abc import Mapping
-from dataclasses import dataclass, field
 from pathlib import Path
 
 import pytest
@@ -10,53 +8,20 @@ from ski_line_scraper.build import run_build
 from ski_line_scraper.cache import SourceCache
 from ski_line_scraper.config import load_config
 from ski_line_scraper.fetch import FetchSession, UnknownSourceError, run_fetch
-from ski_line_scraper.http import DeniedPathError, FetchError, FetchPolicy, Response
+from ski_line_scraper.http import DeniedPathError, FetchError, FetchPolicy
 from ski_line_scraper.model import ParseResult
 from ski_line_scraper.overrides import SourceOverrides
 from ski_line_scraper.sources.backcountry_recon import BackcountryRecon
-from tests.support import FIXTURE_CACHE, write_test_config
+from tests.support import (
+    BCR_INDEX_URL,
+    FIXTURE_CACHE,
+    FakeClock,
+    FakeTransport,
+    write_test_config,
+)
 
-BCR_INDEX_URL = "https://www.backcountryrecon.com/maps/Index.kml"
 BCR = "https://www.backcountryrecon.com"
 BCR_PAGES = FIXTURE_CACHE / "backcountry-recon" / "pages"
-
-
-class FakeClock:
-    def __init__(self) -> None:
-        self.now = 1000.0
-
-    def monotonic(self) -> float:
-        return self.now
-
-    def sleep(self, seconds: float) -> None:
-        assert seconds >= 0
-        self.now += seconds
-
-
-@dataclass
-class Request:
-    url: str
-    headers: Mapping[str, str]
-    at: float
-
-
-@dataclass
-class FakeTransport:
-    """Serves scripted bodies by URL (404 otherwise) and logs every request it receives."""
-
-    clock: FakeClock
-    responses: dict[str, bytes]
-    log: list[Request] = field(default_factory=list)
-
-    def get(self, url: str, headers: Mapping[str, str]) -> Response:
-        self.log.append(Request(url, dict(headers), self.clock.monotonic()))
-        if url in self.responses:
-            return Response(200, self.responses[url])
-        return Response(404, b"not found")
-
-    @property
-    def urls(self) -> list[str]:
-        return [r.url for r in self.log]
 
 
 class ListingSource:

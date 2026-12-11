@@ -1,9 +1,14 @@
-"""Shared test inputs: the test config and the recorded fixture cache."""
+"""Shared test inputs: the test config, the recorded fixture cache, and fake network/time."""
 
+from collections.abc import Mapping
+from dataclasses import dataclass, field
 from pathlib import Path
+
+from ski_line_scraper.http import Response
 
 REPO = Path(__file__).resolve().parent.parent
 FIXTURE_CACHE = Path(__file__).resolve().parent / "fixtures" / "cache"
+BCR_INDEX_URL = "https://www.backcountryrecon.com/maps/Index.kml"
 
 TEST_CONFIG = """
 cache_dir = "cache"
@@ -66,3 +71,41 @@ def write_test_config(directory: Path, overrides: str | None = None) -> Path:
         text = 'overrides = "overrides.toml"\n' + text
     path.write_text(text)
     return path
+
+
+class FakeClock:
+    def __init__(self) -> None:
+        self.now = 1000.0
+
+    def monotonic(self) -> float:
+        return self.now
+
+    def sleep(self, seconds: float) -> None:
+        assert seconds >= 0
+        self.now += seconds
+
+
+@dataclass
+class Request:
+    url: str
+    headers: Mapping[str, str]
+    at: float
+
+
+@dataclass
+class FakeTransport:
+    """Serves scripted bodies by URL (404 otherwise) and logs every request it receives."""
+
+    clock: FakeClock
+    responses: dict[str, bytes]
+    log: list[Request] = field(default_factory=list)
+
+    def get(self, url: str, headers: Mapping[str, str]) -> Response:
+        self.log.append(Request(url, dict(headers), self.clock.monotonic()))
+        if url in self.responses:
+            return Response(200, self.responses[url])
+        return Response(404, b"not found")
+
+    @property
+    def urls(self) -> list[str]:
+        return [r.url for r in self.log]

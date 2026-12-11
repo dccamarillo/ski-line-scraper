@@ -9,8 +9,14 @@ from ski_line_scraper.cli import main
 from ski_line_scraper.config import load_config
 from ski_line_scraper.model import Kind
 from ski_line_scraper.sources import front_range_skimo, powder_project
-from tests.support import FIXTURE_CACHE, REPO, write_test_config
-from tests.test_fetch import BCR_INDEX_URL, FakeClock, FakeTransport
+from tests.support import (
+    BCR_INDEX_URL,
+    FIXTURE_CACHE,
+    REPO,
+    FakeClock,
+    FakeTransport,
+    write_test_config,
+)
 
 
 def test_build_prints_the_report(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
