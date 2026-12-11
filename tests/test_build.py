@@ -2,6 +2,7 @@
 
 import json
 import shutil
+from dataclasses import replace
 from pathlib import Path
 from typing import Any
 
@@ -311,3 +312,34 @@ def test_an_override_keeps_matching_its_shape_across_rebuilds_of_the_same_cache(
 
         assert "matches no shape" not in report
         assert by_title(colorado_bcr(workdir))["Dogleg"]["properties"]["stroke"] == "#00AA00"
+
+
+def feature_ids(workdir: Path) -> dict[str, str]:
+    path = workdir / "output" / "colorado" / "stub.geojson"
+    return {title: f["id"] for title, f in by_title(json.loads(path.read_text())).items()}
+
+
+def test_feature_ids_stay_the_same_when_the_source_adds_a_shape_before_them(
+    workdir: Path,
+) -> None:
+    config = load_config(workdir / "config.toml")
+    run_build(config, [StubSource(ParseResult(shapes=[landmark("Hut"), landmark("Peak")]))])
+    before = feature_ids(workdir)
+
+    added = [landmark("New"), landmark("Hut"), landmark("Peak")]
+    run_build(config, [StubSource(ParseResult(shapes=added))])
+    after = feature_ids(workdir)
+
+    assert (after["Hut"], after["Peak"]) == (before["Hut"], before["Peak"])
+    assert len(set(after.values())) == 3
+
+
+def test_feature_ids_follow_the_shape_key_not_the_title(workdir: Path) -> None:
+    config = load_config(workdir / "config.toml")
+    run_build(config, [StubSource(ParseResult(shapes=[landmark("Hut")]))])
+    before = feature_ids(workdir)["Hut"]
+
+    renamed = replace(landmark("Hut"), title="Hut (renamed)")
+    run_build(config, [StubSource(ParseResult(shapes=[renamed]))])
+
+    assert feature_ids(workdir)["Hut (renamed)"] == before

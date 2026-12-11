@@ -3,6 +3,9 @@
 One FeatureCollection holds a single Folder feature (CalTopo folders are flat) and one
 Shape (lines, polygons) or Marker (points) feature per Shape, each pointing at the
 folder through `folderId` and styled from the config scheme for its Kind.
+
+Feature ids are UUIDv5s of the folder title and the Shape's `key`, so a shape keeps its
+id across builds (and re-imports) however the Source reorders or adds shapes.
 """
 
 import uuid
@@ -34,7 +37,7 @@ def feature_collection(
             },
         }
     ]
-    for n, shape in enumerate(shapes):
+    for shape in shapes:
         is_marker = isinstance(shape.geometry, Point)
         style = {
             key: value
@@ -44,7 +47,7 @@ def feature_collection(
         features.append(
             {
                 "type": "Feature",
-                "id": str(uuid.uuid5(_NAMESPACE, f"{folder_title}/{n}/{shape.title}")),
+                "id": str(uuid.uuid5(_NAMESPACE, f"{folder_title}/{shape.key}")),
                 "geometry": mapping(shape.geometry),
                 "properties": {
                     "class": "Marker" if is_marker else "Shape",
