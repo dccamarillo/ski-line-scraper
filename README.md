@@ -27,6 +27,11 @@ uv run ski-lines build   # offline: cache + config -> output/<region>/<source>.g
   downloaded only once, so an interrupted fetch resumes where it stopped.
   `fetch --refresh` re-downloads cached items too, for every Source;
   `fetch --refresh <source>` (e.g. `backcountry-recon`) does so for that Source only.
+  An item that is gone for good (e.g. HTTP 404 or 410) is skipped and recorded under
+  `cache/<source>/.failed/`, so later runs don't retry it until `--refresh`; `fetch`
+  logs it and `build` leaves it out and lists it in the report. Other errors (server
+  errors, rate limiting, network failures) and failing index resources stop the fetch:
+  run it again to resume.
 - Powder Project is collected under ADR-0001: one request per 60 s, and two per route
   (its geometry and its page, for the text and statistics), so the first full crawl
   (every route worldwide) takes roughly 34-66 hours. Interrupt it at any time and
@@ -37,8 +42,8 @@ uv run ski-lines build   # offline: cache + config -> output/<region>/<source>.g
   styles them by kind from `config.toml` (each description is the Source's text, its page
   URL and, for Sources that publish one, their caveat, e.g. Backcountry Recon's "All
   Mapped Areas are Approximations"), writes `output/<region>/<source>.geojson` and
-  prints a report (also saved to `output/report.txt`). If the cache is missing data it
-  fails and tells you to run `fetch`.
+  prints a report (also saved to `output/report.txt`). If the cache is missing data
+  (other than items recorded as failed) it fails and tells you to run `fetch`.
 
 Import each `output/<region>/<source>.geojson` into that Region's CalTopo map; each lands
 in a single folder named after its Source. To refresh a Source, delete its folder in

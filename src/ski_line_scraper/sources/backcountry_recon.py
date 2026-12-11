@@ -6,7 +6,8 @@ Cache keys:
                 `backcountry_recon_pages` for the key and the page text
 
 A shape whose placemark links a Zone page gets that page's text as its description and
-the page as its url; other shapes get neither (title only).
+the page as its url; other shapes, and shapes whose page failed to download, get neither
+(title only).
 
 Classification. Colour is a polygon's fill (PolyStyle), or a line's stroke (LineStyle)
 since lines have no fill.
@@ -105,10 +106,11 @@ class BackcountryRecon:
 
     def parse(self, cache: SourceCache, overrides: SourceOverrides) -> ParseResult:
         placemarks = _placemarks(ET.fromstring(cache.read(INDEX_KEY)))
-        texts = {
-            page: page_text(cache.read(page_key(page)))
-            for page in dict.fromkeys(p.page for p in placemarks if p.page is not None)
-        }
+        texts = {}
+        for page in dict.fromkeys(p.page for p in placemarks if p.page is not None):
+            html = cache.read_item(page_key(page))
+            if html is not None:  # None: the page failed to download
+                texts[page] = page_text(html)
         return _classify(placemarks, texts)
 
 
@@ -136,7 +138,7 @@ class _Placemark:
 
 
 def _classify(placemarks: list[_Placemark], texts: dict[str, str]) -> ParseResult:
-    """Kinds per the module docstring; `texts` holds each linked page's text."""
+    """Kinds per the module docstring; `texts` holds each downloaded linked page's text."""
     shared = _shared_pages(placemarks)
     outlines = {_zone_outline(members) for members in shared.values()} - {None}
     shapes = []
@@ -160,7 +162,7 @@ def _classify(placemarks: list[_Placemark], texts: dict[str, str]) -> ParseResul
                 f"{placemark.title} [{placemark.key}]: {kind.label} by geometry "
                 f"(width {width:.0f} m, elongation {elongation:.1f})"
             )
-        page = placemark.page
+        page = placemark.page if placemark.page in texts else None
         description = texts[page] if page is not None else ""
         shapes.append(
             Shape(kind, placemark.title, placemark.geometry, placemark.key, description, page)

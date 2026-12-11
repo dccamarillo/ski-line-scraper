@@ -94,14 +94,18 @@ class Request:
 
 @dataclass
 class FakeTransport:
-    """Serves scripted bodies by URL (404 otherwise) and logs every request it receives."""
+    """Serves scripted bodies by URL (404 otherwise), or a scripted error status, and logs
+    every request it receives."""
 
     clock: FakeClock
     responses: dict[str, bytes]
     log: list[Request] = field(default_factory=list)
+    statuses: dict[str, int] = field(default_factory=dict)
 
     def get(self, url: str, headers: Mapping[str, str]) -> Response:
         self.log.append(Request(url, dict(headers), self.clock.monotonic()))
+        if url in self.statuses:
+            return Response(self.statuses[url], b"error")
         if url in self.responses:
             return Response(200, self.responses[url])
         return Response(404, b"not found")

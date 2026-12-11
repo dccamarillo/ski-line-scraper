@@ -417,3 +417,21 @@ def test_a_shape_that_follows_another_goes_to_that_shapes_regions(workdir: Path)
 
     path = workdir / "output" / "colorado" / "stub.geojson"
     assert set(by_title(json.loads(path.read_text()))) == {"Inside", "Inside TH"}
+
+
+def test_a_page_that_failed_to_download_is_absent_and_reported(workdir: Path) -> None:
+    dogleg_page = "pages/colorado/loveland-pass/dogleg.html"
+    cache = SourceCache(workdir / "cache", "backcountry-recon")
+    cache.record_failure(
+        dogleg_page, "HTTP 404 for https://www.backcountryrecon.com/colorado/loveland-pass/dogleg/"
+    )
+
+    report = build(workdir)
+
+    dogleg = by_title(colorado_bcr(workdir))["Dogleg"]["properties"]
+    assert dogleg["description"] == "Backcountry Recon: All Mapped Areas are Approximations."
+    assert report.splitlines()[-1] == (
+        f"  - {dogleg_page} not downloaded: HTTP 404 for "
+        "https://www.backcountryrecon.com/colorado/loveland-pass/dogleg/"
+        " (`ski-lines fetch --refresh backcountry-recon` retries it)"
+    )

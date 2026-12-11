@@ -48,7 +48,8 @@ class Source(Protocol):
 
         Use `session.index(url, key)` for listings (re-downloaded every run) and
         `session.item(url, key)` for individual Routes or pages (downloaded once). Both
-        return the body, so a Source can discover items from what it has fetched.
+        return the body, so a Source can discover items from what it has fetched;
+        `item` returns None for an item that failed permanently (skip it).
         """
         ...
 
@@ -62,7 +63,9 @@ class Source(Protocol):
 
         Every Shape's `key` must be unique within the Source and stable across builds.
 
-        Raises `MissingCacheError` (via `cache.read`) when something has not been fetched.
+        Read items with `cache.read_item`, which returns None for an item `fetch`
+        recorded as failed: leave it out (`build` lists it in the report). Raises
+        `MissingCacheError` (via `cache.read`) when something has not been fetched.
         """
         ...
 

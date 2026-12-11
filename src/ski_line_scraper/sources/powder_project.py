@@ -25,6 +25,8 @@ then the page URL; its Trailhead carries the URL only.
 Shape keys: `<id>` for the route and `<id>-trailhead` for its start point.
 Routes listed in the sitemaps but not fetched yet are left out and counted in the report.
 Routes whose JSON is cached but page is not are kept without text, and counted too.
+Routes or pages that failed to download (see `fetch`) are left out the same way, but not
+counted: `build` lists them.
 """
 
 import json
@@ -97,6 +99,8 @@ class PowderProject:
         shapes: list[Shape] = []
         unfetched = pageless = 0
         for route_id, page_url in _routes(lambda _url, key: cache.read(key)):
+            if cache.failure(route_key(route_id)) is not None:
+                continue  # failed to download; `build` reports it
             if not cache.has(route_key(route_id)):
                 unfetched += 1
                 continue
@@ -104,7 +108,7 @@ class PowderProject:
             text = ""
             if cache.has(page_key(route_id)):
                 text = page_text(cache.read(page_key(route_id)))
-            else:
+            elif cache.failure(page_key(route_id)) is None:
                 pageless += 1
             shapes += _route_shapes(route_id, page_url, feature, text)
         notes = []

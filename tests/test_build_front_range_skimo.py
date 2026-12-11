@@ -19,6 +19,7 @@ from typing import Any
 import pytest
 
 from ski_line_scraper.build import run_build
+from ski_line_scraper.cache import SourceCache
 from ski_line_scraper.config import load_config
 from ski_line_scraper.sources.front_range_skimo import FrontRangeSkimo
 from tests.support import FIXTURE_CACHE, write_test_config
@@ -295,3 +296,25 @@ def test_match_overrides_for_a_missing_shape_or_an_unknown_route_are_reported(
     assert 'match override [mymaps/gone/also-gone] = "": matches no shape' in report
     # The stale override does not consume Toll's route: Mount Toll Southeast Face still has it.
     assert descriptions(workdir)["Mount Toll Southeast Face"].startswith("1 – Southeast Face\n")
+
+
+def test_peak_pages_and_my_maps_that_failed_to_download_are_absent_and_reported(
+    workdir: Path,
+) -> None:
+    cache = SourceCache(workdir / "cache", "front-range-skimo")
+    cache.record_failure("pages/toll.html", "HTTP 404 for toll")
+    cache.record_failure("mymaps/znBCC7UUSsGY.kGmvwI_qPfks.kml", "HTTP 403 for Evans My Maps")
+
+    report = build(workdir)
+
+    found = titles(colorado_frsm(workdir))
+    assert "3 - Diamond" not in found  # on the Evans My Maps
+    assert "1 - East Bowls" in found  # on the Mount Mahler My Maps
+    # Mount Toll's route text is gone with its page; the CalTopo shape stays, title-only.
+    assert descriptions(workdir)["Mount Toll Southeast Face"] == ""
+    assert report.endswith(
+        "  - mymaps/znBCC7UUSsGY.kGmvwI_qPfks.kml not downloaded: HTTP 403 for Evans My Maps"
+        " (`ski-lines fetch --refresh front-range-skimo` retries it)\n"
+        "  - pages/toll.html not downloaded: HTTP 404 for toll"
+        " (`ski-lines fetch --refresh front-range-skimo` retries it)\n"
+    )

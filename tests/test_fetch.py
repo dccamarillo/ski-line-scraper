@@ -133,15 +133,71 @@ def test_denylisted_paths_are_never_requested(workdir: Path) -> None:
     assert allowed in transport.urls
 
 
-def test_failed_downloads_are_not_cached(workdir: Path) -> None:
+def test_a_permanently_failing_item_is_skipped_recorded_and_not_retried(
+    workdir: Path, caplog: pytest.LogCaptureFixture
+) -> None:
     clock = FakeClock()
-    missing = "https://listing.example/gone"
-    transport = FakeTransport(clock, {ListingSource.index_url: missing.encode()})
+    config = load_config(workdir / "config.toml")
+    gone, kept = "https://listing.example/gone", "https://listing.example/kept"
+    published = listing(gone, kept)
+    del published[gone]  # the item is listed but answers 404
+
+    first = FakeTransport(clock, published)
+    run_fetch(config, first, clock, [ListingSource()])
+    second = FakeTransport(clock, published)
+    run_fetch(config, second, clock, [ListingSource()])
+
+    assert first.urls == [ListingSource.index_url, gone, kept]
+    assert second.urls == [ListingSource.index_url]
+    assert not (workdir / "cache" / "listing" / "items" / "gone").exists()
+    assert (workdir / "cache" / "listing" / "items" / "kept").exists()
+    assert f"listing: skipped {gone}: HTTP 404" in caplog.text
+
+
+def test_refresh_retries_a_recorded_failed_item(workdir: Path) -> None:
+    clock = FakeClock()
+    config = load_config(workdir / "config.toml")
+    gone = "https://listing.example/gone"
+    published = listing(gone)
+    run_fetch(
+        config,
+        FakeTransport(clock, {ListingSource.index_url: gone.encode()}),
+        clock,
+        [ListingSource()],
+    )
+
+    transport = FakeTransport(clock, published)
+    run_fetch(config, transport, clock, [ListingSource()], refresh=True)
+
+    assert transport.urls == [ListingSource.index_url, gone]
+    assert (workdir / "cache" / "listing" / "items" / "gone").read_text() == f"body of {gone}"
+
+
+@pytest.mark.parametrize("status", [429, 500, 503])
+def test_a_transient_item_failure_aborts_and_is_retried_next_run(
+    workdir: Path, status: int
+) -> None:
+    clock = FakeClock()
+    config = load_config(workdir / "config.toml")
+    item = "https://listing.example/busy"
+    transport = FakeTransport(clock, listing(item), statuses={item: status})
+
+    with pytest.raises(FetchError, match=str(status)):
+        run_fetch(config, transport, clock, [ListingSource()])
+
+    again = FakeTransport(clock, listing(item))
+    run_fetch(config, again, clock, [ListingSource()])
+    assert again.urls == [ListingSource.index_url, item]
+
+
+def test_a_failing_index_aborts_the_fetch(workdir: Path) -> None:
+    clock = FakeClock()
+    transport = FakeTransport(clock, {})
 
     with pytest.raises(FetchError, match="404"):
         run_fetch(load_config(workdir / "config.toml"), transport, clock, [ListingSource()])
 
-    assert not (workdir / "cache" / "listing" / "items" / "gone").exists()
+    assert transport.urls == [ListingSource.index_url]
 
 
 class OtherListingSource(ListingSource):

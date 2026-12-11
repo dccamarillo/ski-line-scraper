@@ -180,7 +180,10 @@ class FrontRangeSkimo:
         for slug in peak_slugs(sitemap):
             if self.policy.denies(page_url(slug)):
                 continue
-            page = parse_page(slug, session.item(page_url(slug), page_key(slug)))
+            html = session.item(page_url(slug), page_key(slug))
+            if html is None:
+                continue
+            page = parse_page(slug, html)
             for mid in page.my_maps:
                 if mid not in fetched:
                     fetched.add(mid)
@@ -195,12 +198,15 @@ class FrontRangeSkimo:
         return ParseResult(shapes=shapes, notes=notes)
 
     def pages(self, cache: SourceCache) -> list[PeakPage]:
-        """Every peak page in the sitemap, with its maps and routes."""
-        return [
-            parse_page(slug, cache.read(page_key(slug)))
-            for slug in peak_slugs(cache.read(SITEMAP_KEY))
-            if not self.policy.denies(page_url(slug))
-        ]
+        """Every peak page in the sitemap, with its maps and routes (but not pages that
+        failed to download)."""
+        pages = []
+        for slug in peak_slugs(cache.read(SITEMAP_KEY)):
+            if self.policy.denies(page_url(slug)):
+                continue
+            if (html := cache.read_item(page_key(slug))) is not None:
+                pages.append(parse_page(slug, html))
+        return pages
 
     def drawn_shapes(
         self, cache: SourceCache, pages: Sequence[PeakPage] | None = None
@@ -212,8 +218,10 @@ class FrontRangeSkimo:
         drawn = _caltopo_shapes(cache.read(caltopo_key(CALTOPO_MAP_ID)), caltopo_pages, notes)
         mids = list(dict.fromkeys(mid for p in pages for mid in p.my_maps))
         for mid in mids:
+            if (kml := cache.read_item(my_maps_key(mid))) is None:
+                continue  # failed to download; `build` reports it
             linking = tuple(p for p in pages if mid in p.my_maps)
-            drawn += _my_maps_shapes(mid, cache.read(my_maps_key(mid)), linking, notes)
+            drawn += _my_maps_shapes(mid, kml, linking, notes)
         return _unique_keys(drawn), notes
 
 
