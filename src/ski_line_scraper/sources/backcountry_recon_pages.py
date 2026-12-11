@@ -20,6 +20,8 @@ import re
 from html.parser import HTMLParser
 from urllib.parse import urlsplit
 
+from ski_line_scraper.sources.markup import VOID_ELEMENTS
+
 _HOSTS = {"backcountryrecon.com", "www.backcountryrecon.com"}
 _HREF = re.compile(r"""href\s*=\s*["']([^"']+)["']""", re.IGNORECASE)
 
@@ -52,9 +54,6 @@ def page_text(html: bytes) -> str:
     return "\n\n".join(parts)
 
 
-_VOID = {"area", "base", "br", "col", "embed", "hr", "img", "input", "link", "meta", "source"}
-
-
 class _ZonePageParser(HTMLParser):
     """Collects the description paragraphs and (name, note) trailheads of a Zone page."""
 
@@ -71,7 +70,7 @@ class _ZonePageParser(HTMLParser):
         self._paragraph_class = ""
 
     def handle_starttag(self, tag: str, attrs: list[tuple[str, str | None]]) -> None:
-        if tag in _VOID:
+        if tag in VOID_ELEMENTS:
             return
         classes = (dict(attrs).get("class") or "").split()
         if not self._in_format_text:
@@ -92,7 +91,7 @@ class _ZonePageParser(HTMLParser):
             self._paragraph_class = " ".join(classes)
 
     def handle_endtag(self, tag: str) -> None:
-        if not self._in_format_text or tag in _VOID:
+        if not self._in_format_text or tag in VOID_ELEMENTS:
             return
         if tag not in self._stack:
             if tag == "div":

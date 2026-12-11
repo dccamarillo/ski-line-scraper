@@ -37,13 +37,10 @@ Match overrides (``[front-range-skimo.match]`` in the overrides file: shape key 
 id ``<page slug>#<number>``, or "" for no match) win.
 
 Shape keys: ``caltopo/<feature id>`` for the CalTopo map (CalTopo's own stable id), and
-``mymaps/<mid>/<slug>-<hash>`` for My Maps, where `slug` is the placemark name lowercased
-with every run of non-alphanumerics replaced by "-" ("shape" if empty) and `hash` the first
-8 hex digits of the SHA-1 of the geometry's WKT rounded to 6 decimals. Duplicate keys get
-"-2", "-3", ... in document order.
+``mymaps/<mid>/<slug>-<hash>`` for My Maps, the placemark name's slug and a hash of its
+geometry (see `kml.slug_hash_key`). Duplicate keys get "-2", "-3", ... in document order.
 """
 
-import hashlib
 import json
 import re
 import xml.etree.ElementTree as ET
@@ -53,7 +50,6 @@ from html.parser import HTMLParser
 from typing import Any
 from urllib.parse import parse_qs, urlsplit
 
-import shapely
 from shapely.geometry import LineString, Point, Polygon
 from shapely.geometry.base import BaseGeometry
 
@@ -70,6 +66,7 @@ from ski_line_scraper.sources.front_range_skimo_routes import (
     shape_number_and_name,
     words,
 )
+from ski_line_scraper.sources.kml import KML, Hue, Styles, hue, placemark_geometry, slug_hash_key
 
 HOST = "www.frontrangeskimo.com"
 SITEMAP_URL = f"https://{HOST}/sitemap.xml"
@@ -93,7 +90,6 @@ _NON_PEAK_PAGES = frozenset(
     }
 )
 
-_KML = "{http://www.opengis.net/kml/2.2}"
 _SITEMAP = "{http://www.sitemaps.org/schemas/sitemap/0.9}"
 _MID = re.compile(r"[A-Za-z0-9._-]+")
 _ASCENT_WORDS = re.compile(r"\b(approach|exit|ascent|climb|trail|road)\b", re.IGNORECASE)
@@ -429,75 +425,31 @@ def _my_maps_shapes(
     mid: str, body: bytes, pages: tuple[PeakPage, ...], notes: list[str]
 ) -> list[DrawnShape]:
     root = ET.fromstring(body)
-    styles = _KmlStyles(root)
+    styles = Styles(root)
     url = pages[0].url if len(pages) == 1 else None
     drawn = []
-    for placemark in root.iter(f"{_KML}Placemark"):
-        title = (placemark.findtext(f"{_KML}name") or "").strip()
-        geometry = _kml_geometry(placemark)
+    for placemark in root.iter(f"{KML}Placemark"):
+        title = (placemark.findtext(f"{KML}name") or "").strip()
+        geometry = placemark_geometry(placemark)
         if geometry is None:
             notes.append(f"My Maps {mid}: skipped '{title}' (unsupported geometry)")
             continue
-        style_id = (placemark.findtext(f"{_KML}styleUrl") or "").lstrip("#")
+        line_colour = styles.colour(placemark.findtext(f"{KML}styleUrl") or "", "LineStyle")
         kind = _kind(
             geometry,
             title,
-            ascent_style=styles.line_is_red(style_id),
+            ascent_style=hue(line_colour) is Hue.RED,
             parking_style=False,
         )
         shape = Shape(
             kind=kind,
             title=title or "Untitled",
             geometry=geometry,
-            key=f"mymaps/{mid}/{_slug_hash(title, geometry)}",
+            key=f"mymaps/{mid}/{slug_hash_key(title, geometry)}",
             url=url,
         )
         drawn.append(DrawnShape(shape, pages))
     return drawn
-
-
-def _kml_geometry(placemark: ET.Element) -> BaseGeometry | None:
-    if (el := placemark.find(f"{_KML}Point")) is not None:
-        return Point(_kml_coords(el)[0])
-    if (el := placemark.find(f"{_KML}LineString")) is not None:
-        coords = _kml_coords(el)
-        return LineString(coords) if len(coords) >= 2 else None
-    if (el := placemark.find(f"{_KML}Polygon")) is not None:
-        outer = el.find(f"{_KML}outerBoundaryIs")
-        if outer is None:
-            return None
-        holes = [_kml_coords(inner) for inner in el.findall(f"{_KML}innerBoundaryIs")]
-        return Polygon(_kml_coords(outer), holes)
-    return None
-
-
-def _kml_coords(el: ET.Element) -> list[tuple[float, float]]:
-    text = el.findtext(f".//{_KML}coordinates") or ""
-    return [(float(t.split(",")[0]), float(t.split(",")[1])) for t in text.split()]
-
-
-class _KmlStyles:
-    """Resolves a My Maps placemark's styleUrl (Style, or StyleMap's "normal" Style)."""
-
-    def __init__(self, root: ET.Element) -> None:
-        self._styles = {s.get("id", ""): s for s in root.iter(f"{_KML}Style")}
-        self._maps: dict[str, str] = {}
-        for style_map in root.iter(f"{_KML}StyleMap"):
-            for pair in style_map.findall(f"{_KML}Pair"):
-                if pair.findtext(f"{_KML}key") == "normal":
-                    url = pair.findtext(f"{_KML}styleUrl") or ""
-                    self._maps[style_map.get("id", "")] = url.lstrip("#")
-
-    def _find(self, style_id: str, path: str) -> str:
-        style = self._styles.get(self._maps.get(style_id, style_id))
-        return "" if style is None else (style.findtext(path) or "").strip()
-
-    def line_is_red(self, style_id: str) -> bool:
-        colour = self._find(style_id, f"{_KML}LineStyle/{_KML}color")  # aabbggrr
-        if len(colour) != 8:
-            return False
-        blue, green, red = (int(colour[i : i + 2], 16) for i in (2, 4, 6))
-        return red >= 0x80 and green < 0x80 and blue < 0x80
 
 
 def _kind(geometry: BaseGeometry, title: str, *, ascent_style: bool, parking_style: bool) -> Kind:
@@ -510,12 +462,6 @@ def _kind(geometry: BaseGeometry, title: str, *, ascent_style: bool, parking_sty
     if ascent_style or _ASCENT_WORDS.search(title):
         return Kind.ASCENT
     return Kind.DESCENT
-
-
-def _slug_hash(name: str, geometry: BaseGeometry) -> str:
-    slug = re.sub(r"[^a-z0-9]+", "-", name.lower()).strip("-") or "shape"
-    wkt = shapely.to_wkt(geometry, rounding_precision=6, trim=True)
-    return f"{slug}-{hashlib.sha1(wkt.encode()).hexdigest()[:8]}"
 
 
 def _unique_keys(drawn: Sequence[DrawnShape]) -> list[DrawnShape]:

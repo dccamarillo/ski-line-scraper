@@ -28,9 +28,10 @@ Statistics the page lacks are left out.
 import re
 from html.parser import HTMLParser
 
+from ski_line_scraper.sources.markup import VOID_ELEMENTS
+
 SECTIONS = ("Description", "Need to Know", "Features")
 
-_VOID = {"area", "base", "br", "col", "embed", "hr", "img", "input", "link", "meta", "source"}
 _NUM = r"([\d.,]+)"
 _BREAK = "\x00"  # stands for a <br> in captured text
 
@@ -91,7 +92,7 @@ class _RoutePageParser(HTMLParser):
             if self._capture:
                 self._text.append(_BREAK)
             return
-        if tag in _VOID:
+        if tag in VOID_ELEMENTS:
             return
         self._stack.append(tag)
         depth = len(self._stack)
@@ -116,11 +117,11 @@ class _RoutePageParser(HTMLParser):
             self._start("body", depth)
 
     def handle_startendtag(self, tag: str, attrs: list[tuple[str, str | None]]) -> None:
-        if tag == "br" or tag in _VOID:
+        if tag == "br" or tag in VOID_ELEMENTS:
             self.handle_starttag(tag, attrs)
 
     def handle_endtag(self, tag: str) -> None:
-        if tag in _VOID or tag not in self._stack:
+        if tag in VOID_ELEMENTS or tag not in self._stack:
             return
         while self._stack:
             open_tag = self._stack.pop()

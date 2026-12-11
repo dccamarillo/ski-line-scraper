@@ -29,21 +29,17 @@ don't matter; and links with the same slug (last path segment) whose
 shapes are within 3 km of each other are one page (old-style paths), named by the
 longest path.
 
-Shape keys (stable identity for overrides) are `<slug>-<hash>`: `slug` is the placemark
-name lowercased with every run of non-alphanumerics replaced by "-" (trimmed; "shape" if
-empty), and `hash` is the first 8 hex digits of the SHA-1 of the geometry's WKT with
-coordinates rounded to 6 decimals (~0.1 m). So a key changes only if the name or the
-drawn geometry changes. Placemarks with the same key (the same shape in two KML folders)
+Shape keys (stable identity for overrides) are `<slug>-<hash>` of the placemark name and
+geometry (see `kml.slug_hash_key`), so a key changes only if the name or the drawn
+geometry changes. Placemarks with the same key (the same shape in two KML folders)
 are duplicates: only the first is kept.
 """
 
-import hashlib
 import math
 import re
 import warnings
 import xml.etree.ElementTree as ET
 from dataclasses import dataclass, replace
-from enum import Enum, auto
 
 import shapely
 from shapely.geometry import LineString, Point, Polygon
@@ -55,24 +51,15 @@ from ski_line_scraper.http import FetchPolicy
 from ski_line_scraper.model import Kind, ParseResult, Shape
 from ski_line_scraper.overrides import SourceOverrides
 from ski_line_scraper.sources.backcountry_recon_pages import page_key, page_text, page_url
+from ski_line_scraper.sources.kml import KML, Hue, Styles, hue, placemark_geometry, slug_hash_key
 
 INDEX_URL = "https://www.backcountryrecon.com/maps/Index.kml"
 INDEX_KEY = "Index.kml"
 
-_NS = {"k": "http://www.opengis.net/kml/2.2"}
-
-
-class _Colour(Enum):
-    RED = auto()
-    YELLOW = auto()
-    BLUE = auto()
-    OTHER = auto()
-
-
 _KIND_BY_COLOUR = {
-    _Colour.RED: Kind.HAZARD,
-    _Colour.YELLOW: Kind.LANDMARK,
-    _Colour.OTHER: Kind.LANDMARK,
+    Hue.RED: Kind.HAZARD,
+    Hue.YELLOW: Kind.LANDMARK,
+    Hue.OTHER: Kind.LANDMARK,
 }
 
 # Name keywords for skiable shapes, matched against whole words of the title.
@@ -123,19 +110,12 @@ class BackcountryRecon:
         return _classify(placemarks, texts)
 
 
-def shape_key(name: str, geometry: BaseGeometry) -> str:
-    """`<slug>-<hash>`; see the module docstring."""
-    slug = re.sub(r"[^a-z0-9]+", "-", name.lower()).strip("-") or "shape"
-    wkt = shapely.to_wkt(geometry, rounding_precision=6, trim=True)
-    return f"{slug}-{hashlib.sha1(wkt.encode()).hexdigest()[:8]}"
-
-
 def _placemarks(root: ET.Element) -> list["_Placemark"]:
     """Index.kml's placemarks without duplicates, each page link merged to one URL per page."""
-    styles = _Styles(root)
+    styles = Styles(root)
     placemarks = []
     seen: set[str] = set()
-    for element in root.iter(f"{{{_NS['k']}}}Placemark"):
+    for element in root.iter(f"{KML}Placemark"):
         placemark = _parse_placemark(element, styles)
         # The same placemark often sits in two folders: keep the first.
         if placemark is not None and placemark.key not in seen:
@@ -149,7 +129,7 @@ class _Placemark:
     title: str
     geometry: BaseGeometry
     key: str
-    colour: _Colour
+    colour: Hue
     page: str | None  # the "More Info" page link, normalised (see `page_url`)
 
 
@@ -160,12 +140,12 @@ def _classify(placemarks: list[_Placemark], texts: dict[str, str]) -> ParseResul
     shapes = []
     notes = []
     for placemark in placemarks:
-        if placemark.colour is _Colour.YELLOW and isinstance(placemark.geometry, LineString):
+        if placemark.colour is Hue.YELLOW and isinstance(placemark.geometry, LineString):
             is_ascent = _ASCENT_WORD.search(placemark.title)
             kind = Kind.ASCENT if is_ascent else Kind.LANDMARK
         elif not _is_skiable(placemark):
             kind = _KIND_BY_COLOUR[placemark.colour]
-        elif placemark.colour is _Colour.OTHER:  # an unstyled line with a page link
+        elif placemark.colour is Hue.OTHER:  # an unstyled line with a page link
             kind = Kind.DESCENT
         elif placemark.page in shared:
             kind = Kind.ZONE if placemark.key in outlines else Kind.DESCENT
@@ -223,8 +203,8 @@ def _distance(a: Point, b: Point) -> float:
 
 def _is_skiable(placemark: _Placemark) -> bool:
     """Blue shapes, and unstyled lines with a page link (e.g. Maroon Bowl's N1-N7)."""
-    return placemark.colour is _Colour.BLUE or (
-        placemark.colour is _Colour.OTHER
+    return placemark.colour is Hue.BLUE or (
+        placemark.colour is Hue.OTHER
         and isinstance(placemark.geometry, LineString)
         and placemark.page is not None
     )
@@ -308,71 +288,19 @@ def _in_metres(geometry: BaseGeometry) -> BaseGeometry:
     return shapely.transform(geometry, lambda xy: (xy - (centre.x, centre.y)) * scale)
 
 
-def _parse_placemark(placemark: ET.Element, styles: "_Styles") -> _Placemark | None:
-    title = (placemark.findtext("k:name", default="", namespaces=_NS)).strip()
-    style_id = placemark.findtext("k:styleUrl", default="", namespaces=_NS).lstrip("#")
-    if (el := placemark.find("k:Polygon", _NS)) is not None:
-        geometry: BaseGeometry = _polygon(el)
-        colour = styles.colour(style_id, "PolyStyle")
-    elif (el := placemark.find("k:LineString", _NS)) is not None:
-        geometry = LineString(_coords(el))
-        colour = styles.colour(style_id, "LineStyle")
-    elif (el := placemark.find("k:Point", _NS)) is not None:
-        geometry = Point(_coords(el)[0])
-        colour = _Colour.OTHER
-    else:
+def _parse_placemark(placemark: ET.Element, styles: Styles) -> _Placemark | None:
+    title = (placemark.findtext(f"{KML}name") or "").strip()
+    geometry = placemark_geometry(placemark)
+    if geometry is None:
         return None
-    description = placemark.findtext("k:description", default="", namespaces=_NS)
-    return _Placemark(title, geometry, shape_key(title, geometry), colour, page_url(description))
-
-
-def _coords(el: ET.Element) -> list[tuple[float, float]]:
-    text = el.findtext(".//k:coordinates", default="", namespaces=_NS)
-    points = []
-    for triple in text.split():
-        lon, lat, *_ = triple.split(",")
-        points.append((float(lon), float(lat)))
-    return points
-
-
-def _polygon(el: ET.Element) -> Polygon:
-    outer = el.find("k:outerBoundaryIs", _NS)
-    assert outer is not None
-    holes = [_coords(inner) for inner in el.findall("k:innerBoundaryIs", _NS)]
-    return Polygon(_coords(outer), holes)
-
-
-class _Styles:
-    """Resolves a placemark's styleUrl (Style or StyleMap's "normal" Style) to a colour."""
-
-    def __init__(self, root: ET.Element) -> None:
-        self._styles = {s.get("id", ""): s for s in root.iter(f"{{{_NS['k']}}}Style")}
-        self._maps: dict[str, str] = {}
-        for style_map in root.iter(f"{{{_NS['k']}}}StyleMap"):
-            for pair in style_map.findall("k:Pair", _NS):
-                if pair.findtext("k:key", namespaces=_NS) == "normal":
-                    url = pair.findtext("k:styleUrl", default="", namespaces=_NS)
-                    self._maps[style_map.get("id", "")] = url.lstrip("#")
-
-    def colour(self, style_id: str, element: str) -> _Colour:
-        style = self._styles.get(self._maps.get(style_id, style_id))
-        if style is None:
-            return _Colour.OTHER
-        kml_colour = style.findtext(f"k:{element}/k:color", default="", namespaces=_NS)
-        return _hue(kml_colour.strip())
-
-
-def _hue(kml_colour: str) -> _Colour:
-    """Name the hue of a KML colour, written aabbggrr in hex."""
-    if len(kml_colour) != 8:
-        return _Colour.OTHER
-    blue, green, red = (int(kml_colour[i : i + 2], 16) >= 0x80 for i in (2, 4, 6))
-    match (red, green, blue):
-        case (True, False, False):
-            return _Colour.RED
-        case (True, True, False):
-            return _Colour.YELLOW
-        case (False, False, True):
-            return _Colour.BLUE
-        case _:
-            return _Colour.OTHER
+    style_url = placemark.findtext(f"{KML}styleUrl") or ""
+    if isinstance(geometry, Polygon):
+        colour = hue(styles.colour(style_url, "PolyStyle"))
+    elif isinstance(geometry, LineString):
+        colour = hue(styles.colour(style_url, "LineStyle"))
+    else:
+        colour = Hue.OTHER
+    description = placemark.findtext(f"{KML}description") or ""
+    return _Placemark(
+        title, geometry, slug_hash_key(title, geometry), colour, page_url(description)
+    )
