@@ -13,11 +13,10 @@ from pathlib import Path
 from typing import Any
 
 import pytest
-from shapely.geometry import LineString, Polygon
 
 from ski_line_scraper.build import run_build
 from ski_line_scraper.config import load_config
-from ski_line_scraper.sources.backcountry_recon import BackcountryRecon, shape_key
+from ski_line_scraper.sources.backcountry_recon import BackcountryRecon
 from ski_line_scraper.sources.backcountry_recon_pages import page_key, page_url
 from tests.support import write_test_config
 
@@ -437,15 +436,6 @@ def test_an_override_forces_a_shapes_kind_and_style(build_kml: Any) -> None:
     assert (narrow_props["fill"], narrow_props["fill-opacity"]) == ("#00AA00", 0.1)
 
 
-def key(placemark: Placemark) -> str:
-    """The placemark's shape key, derived as documented (name slug + geometry hash)."""
-    points = [
-        (float(f"{lon:.7f}"), float(f"{lat:.7f}")) for lon, lat in map(_lonlat, placemark.coords)
-    ]
-    geometry = Polygon(points) if placemark.kind == "Polygon" else LineString(points)
-    return shape_key(placemark.name, geometry)
-
-
 def test_overrides_win_over_every_classification_step(build_kml: Any) -> None:
     neva = BCR + "/colorado/front-range/mt-neva/"
     by_colour = rectangle("Cliff Band", 100, 300, at=(0, 0), style="red")
@@ -455,18 +445,21 @@ def test_overrides_win_over_every_classification_step(build_kml: Any) -> None:
     sibling = rectangle("Phoebe", 300, 600, at=(6500, 0), link=neva)
     by_name = rectangle("East Bowl", 50, 400, at=(8000, 0))
     by_geometry = rectangle("Broad", 300, 1500, at=(10000, 0))
-    overrides = {
-        by_colour: "descent",
-        by_yellow_line: "hazard",
-        by_unstyled_line: "ascent",
-        by_shared_page: "zone",
-        by_name: "descent",
-        by_geometry: "landmark",
-    }
-    document = kml(list(overrides) + [sibling])
-    entries = "".join(f'"{key(p)}" = "{kind}"\n' for p, kind in overrides.items())
+    document = kml(
+        [by_colour, by_yellow_line, by_unstyled_line, by_shared_page, by_name, by_geometry, sibling]
+    )
+    # Keys recorded from a build of this document: "<name slug>-<geometry hash>".
+    overrides = (
+        "[backcountry-recon.kind]\n"
+        '"cliff-band-aedb9ec3" = "descent"\n'
+        '"skin-track-789eada3" = "hazard"\n'
+        '"n1-0bdde0dd" = "ascent"\n'
+        '"juliet-4cf31bd0" = "zone"\n'
+        '"east-bowl-30f49951" = "descent"\n'
+        '"broad-88b18f88" = "landmark"\n'
+    )
 
-    built = build_kml(document, "[backcountry-recon.kind]\n" + entries)
+    built = build_kml(document, overrides)
 
     assert built.kinds() == {
         "Cliff Band": "Descent",
