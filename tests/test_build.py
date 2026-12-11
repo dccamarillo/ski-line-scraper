@@ -2,6 +2,7 @@
 
 import json
 import shutil
+from dataclasses import replace
 from pathlib import Path
 from typing import Any
 
@@ -35,6 +36,8 @@ class StubSource:
 
     name = "stub"
     title = "Stub"
+    caveat = ""
+    matches_route_text = False
     policy = FetchPolicy(min_gap=0.0)
 
     def __init__(self, result: ParseResult) -> None:
@@ -236,7 +239,9 @@ def test_shapes_linking_a_zone_page_carry_its_full_text_then_the_page_url(
         "of Loveland Pass\n"
         "- Loveland Pass Summit *(Winter Only)\n"
         "\n"
-        "https://www.backcountryrecon.com/colorado/loveland-pass/dogleg/"
+        "https://www.backcountryrecon.com/colorado/loveland-pass/dogleg/\n"
+        "\n"
+        "Backcountry Recon: All Mapped Areas are Approximations."
     )
     assert shapes["N1"]["properties"]["description"] == (
         "Maroon Bowl is accessed from the gates along the hike to Highland Bowl. It ranges from "
@@ -246,17 +251,22 @@ def test_shapes_linking_a_zone_page_carry_its_full_text_then_the_page_url(
         "Trailheads:\n"
         "- T-Lazy-7: This is the Winter Closure for Maroon Creek Rd\n"
         "\n"
-        "https://www.backcountryrecon.com/colorado/elk-mountains/aspen/maroon-bowl/"
+        "https://www.backcountryrecon.com/colorado/elk-mountains/aspen/maroon-bowl/\n"
+        "\n"
+        "Backcountry Recon: All Mapped Areas are Approximations."
     )
 
 
-def test_shapes_without_a_zone_page_link_have_a_title_only_description(workdir: Path) -> None:
+def test_shapes_without_a_zone_page_link_have_only_the_caveat_as_description(
+    workdir: Path,
+) -> None:
     build(workdir)
 
     shapes = by_title(colorado_bcr(workdir))
     # Cliff Band has placemark text but no "More Info" link; Bridge has no description.
     for title in ("Cliff Band", "Herman Gulch Shuttle Parking", "Bridge", "Benchmark"):
-        assert shapes[title]["properties"]["description"] == "", title
+        description = shapes[title]["properties"]["description"]
+        assert description == "Backcountry Recon: All Mapped Areas are Approximations.", title
 
 
 def test_missing_zone_page_fails_with_a_message_to_run_fetch(workdir: Path) -> None:
@@ -311,3 +321,117 @@ def test_an_override_keeps_matching_its_shape_across_rebuilds_of_the_same_cache(
 
         assert "matches no shape" not in report
         assert by_title(colorado_bcr(workdir))["Dogleg"]["properties"]["stroke"] == "#00AA00"
+
+
+def feature_ids(workdir: Path) -> dict[str, str]:
+    path = workdir / "output" / "colorado" / "stub.geojson"
+    return {title: f["id"] for title, f in by_title(json.loads(path.read_text())).items()}
+
+
+def test_feature_ids_stay_the_same_when_the_source_adds_a_shape_before_them(
+    workdir: Path,
+) -> None:
+    config = load_config(workdir / "config.toml")
+    run_build(config, [StubSource(ParseResult(shapes=[landmark("Hut"), landmark("Peak")]))])
+    before = feature_ids(workdir)
+
+    added = [landmark("New"), landmark("Hut"), landmark("Peak")]
+    run_build(config, [StubSource(ParseResult(shapes=added))])
+    after = feature_ids(workdir)
+
+    assert (after["Hut"], after["Peak"]) == (before["Hut"], before["Peak"])
+    assert len(set(after.values())) == 3
+
+
+def test_feature_ids_follow_the_shape_key_not_the_title(workdir: Path) -> None:
+    config = load_config(workdir / "config.toml")
+    run_build(config, [StubSource(ParseResult(shapes=[landmark("Hut")]))])
+    before = feature_ids(workdir)["Hut"]
+
+    renamed = replace(landmark("Hut"), title="Hut (renamed)")
+    run_build(config, [StubSource(ParseResult(shapes=[renamed]))])
+
+    assert feature_ids(workdir)["Hut (renamed)"] == before
+
+
+def test_match_overrides_for_a_source_that_does_not_match_route_text_are_reported(
+    tmp_path: Path,
+) -> None:
+    config = write_test_config(tmp_path, '[stub.match]\nhut = "hut-page#1"\npeak = ""\n')
+    stub = StubSource(ParseResult(shapes=[landmark("Hut"), landmark("Peak")]))
+
+    report = run_build(load_config(config), [stub])
+
+    assert report == (
+        "Colorado / Stub: 2 Landmark\n"
+        "\n"
+        "Stub:\n"
+        "  - match override [hut] = hut-page#1: Stub has no route text to match\n"
+        '  - match override [peak] = "": Stub has no route text to match\n'
+    )
+
+
+def test_backcountry_recon_reports_match_overrides_instead_of_dropping_them(
+    workdir: Path,
+) -> None:
+    write_test_config(workdir, '[backcountry-recon.match]\n"dogleg" = "dogleg#1"\n')
+
+    report = build(workdir)
+
+    assert "  - match override [dogleg] = dogleg#1: Backcountry Recon has no route text" in report
+
+
+def test_a_sources_caveat_ends_every_description_of_its_shapes(workdir: Path) -> None:
+    stub = StubSource(
+        ParseResult(
+            shapes=[landmark("Both", "Steep.", "https://stub.example/both"), landmark("Neither")]
+        )
+    )
+    stub.caveat = "Stub shapes are rough sketches."
+
+    run_build(load_config(workdir / "config.toml"), [stub])
+
+    path = workdir / "output" / "colorado" / "stub.geojson"
+    shapes = by_title(json.loads(path.read_text()))
+    descriptions = {title: f["properties"]["description"] for title, f in shapes.items()}
+    assert descriptions == {
+        "Both": "Steep.\n\nhttps://stub.example/both\n\nStub shapes are rough sketches.",
+        "Neither": "Stub shapes are rough sketches.",
+    }
+
+
+def test_a_shape_that_follows_another_goes_to_that_shapes_regions(workdir: Path) -> None:
+    golden, wyoming = Point(-105.22, 39.75), Point(-106.2, 41.5)
+    stub = StubSource(
+        ParseResult(
+            shapes=[
+                Shape(Kind.DESCENT, "Inside", golden.buffer(0.001).exterior, key="inside"),
+                Shape(Kind.TRAILHEAD, "Inside TH", wyoming, key="inside-th", follows="inside"),
+                Shape(Kind.DESCENT, "Outside", wyoming.buffer(0.001).exterior, key="outside"),
+                Shape(Kind.TRAILHEAD, "Outside TH", golden, key="outside-th", follows="outside"),
+            ]
+        )
+    )
+
+    run_build(load_config(workdir / "config.toml"), [stub])
+
+    path = workdir / "output" / "colorado" / "stub.geojson"
+    assert set(by_title(json.loads(path.read_text()))) == {"Inside", "Inside TH"}
+
+
+def test_a_page_that_failed_to_download_is_absent_and_reported(workdir: Path) -> None:
+    dogleg_page = "pages/colorado/loveland-pass/dogleg.html"
+    cache = SourceCache(workdir / "cache", "backcountry-recon")
+    cache.record_failure(
+        dogleg_page, "HTTP 404 for https://www.backcountryrecon.com/colorado/loveland-pass/dogleg/"
+    )
+
+    report = build(workdir)
+
+    dogleg = by_title(colorado_bcr(workdir))["Dogleg"]["properties"]
+    assert dogleg["description"] == "Backcountry Recon: All Mapped Areas are Approximations."
+    assert report.splitlines()[-1] == (
+        f"  - {dogleg_page} not downloaded: HTTP 404 for "
+        "https://www.backcountryrecon.com/colorado/loveland-pass/dogleg/"
+        " (`ski-lines fetch --refresh backcountry-recon` retries it)"
+    )

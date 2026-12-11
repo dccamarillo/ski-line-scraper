@@ -8,8 +8,7 @@ from ski_line_scraper.build import run_build
 from ski_line_scraper.config import load_config
 from ski_line_scraper.fetch import run_fetch
 from ski_line_scraper.sources.front_range_skimo import FrontRangeSkimo
-from tests.support import FIXTURE_CACHE, write_test_config
-from tests.test_fetch import FakeClock, FakeTransport
+from tests.support import FIXTURE_CACHE, FakeClock, FakeTransport, write_test_config
 
 FIXTURES = FIXTURE_CACHE / "front-range-skimo"
 SITE = "https://www.frontrangeskimo.com"
@@ -136,3 +135,31 @@ def test_each_my_maps_id_is_fetched_once_however_it_is_linked(workdir: Path) -> 
         f"{SITE}/c",
         "https://www.google.com/maps/d/kml?mid=MID2&forcekml=1",
     ]
+
+
+def test_a_dead_peak_page_or_my_maps_is_skipped_and_the_rest_still_fetched_and_built(
+    workdir: Path,
+) -> None:
+    clock = FakeClock()
+    responses = recorded()
+    del responses[f"{SITE}/evans"]
+    del responses[MAHLER_KML]
+    transport = FakeTransport(clock, responses)
+
+    run_fetch_frsm(workdir, transport, clock)
+    report = run_build(load_config(workdir / "config.toml"), [FrontRangeSkimo()])
+
+    # Evans's My Maps is linked from the dead page only, so it is never requested.
+    assert transport.urls == [
+        SITEMAP,
+        CALTOPO,
+        f"{SITE}/toll",
+        f"{SITE}/evans",
+        f"{SITE}/mount-mahler",
+        MAHLER_KML,
+    ]
+    assert (
+        "  - pages/evans.html not downloaded: HTTP 404 for https://www.frontrangeskimo.com/evans"
+        in report
+    )
+    assert "  - mymaps/1sAzEWpZ16VuCI2R7O0w_GRF_9BY.kml not downloaded: HTTP 404" in report

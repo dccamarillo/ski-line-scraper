@@ -19,6 +19,7 @@ from typing import Any
 import pytest
 
 from ski_line_scraper.build import run_build
+from ski_line_scraper.cache import SourceCache
 from ski_line_scraper.config import load_config
 from ski_line_scraper.sources.front_range_skimo import FrontRangeSkimo
 from tests.support import FIXTURE_CACHE, write_test_config
@@ -135,11 +136,27 @@ def test_my_maps_approaches_and_markers_link_to_the_peak_page_that_links_their_m
     assert found["Snow shortcut"] == "https://www.frontrangeskimo.com/mount-mahler"
 
 
+CAVEAT = "Front Range Skimo: lines are approximations, and are not intended for use as a GPX track."
+
+
 def descriptions(workdir: Path) -> dict[str, str]:
-    return {
-        f["properties"]["title"]: f["properties"]["description"]
-        for f in shapes(colorado_frsm(workdir))
-    }
+    """Each shape's description, without the Source caveat that ends every one."""
+    result = {}
+    for f in shapes(colorado_frsm(workdir)):
+        description = f["properties"]["description"]
+        assert description.endswith(CAVEAT)
+        text = description.removesuffix(CAVEAT).removesuffix("\n\n")
+        result[f["properties"]["title"]] = text
+    return result
+
+
+def test_every_description_ends_with_the_front_range_skimo_caveat(workdir: Path) -> None:
+    build(workdir)
+
+    found = [f["properties"]["description"] for f in shapes(colorado_frsm(workdir))]
+    assert found
+    for description in found:
+        assert description == CAVEAT or description.endswith(f"\n\n{CAVEAT}")
 
 
 def test_a_caltopo_shape_named_after_its_peak_and_route_gets_the_route_text(
@@ -249,9 +266,10 @@ def test_match_overrides_force_a_match_or_no_match_by_shape_key_and_route_id(
     assert found["4- Summit Lake Bowl"].endswith("\n\nhttps://www.frontrangeskimo.com/evans")
     assert f"unmatched shape: 4- Summit Lake Bowl [{summit_lake_bowl}]" not in report
     assert "[evans#4]" not in report
-    # A no-match override leaves even a shape that would match title-only, and reports it.
+    # A no-match override leaves even a shape that would match title-only; that settles it,
+    # so the shape is not reported as unmatched.
     assert found["Mount Toll Southeast Face"] == ""
-    assert f"unmatched shape: Mount Toll Southeast Face [{toll_face}]" in report
+    assert toll_face not in report
     assert "unmatched route text: Southeast Face [toll#1]" in report
 
 
@@ -278,3 +296,25 @@ def test_match_overrides_for_a_missing_shape_or_an_unknown_route_are_reported(
     assert 'match override [mymaps/gone/also-gone] = "": matches no shape' in report
     # The stale override does not consume Toll's route: Mount Toll Southeast Face still has it.
     assert descriptions(workdir)["Mount Toll Southeast Face"].startswith("1 – Southeast Face\n")
+
+
+def test_peak_pages_and_my_maps_that_failed_to_download_are_absent_and_reported(
+    workdir: Path,
+) -> None:
+    cache = SourceCache(workdir / "cache", "front-range-skimo")
+    cache.record_failure("pages/toll.html", "HTTP 404 for toll")
+    cache.record_failure("mymaps/znBCC7UUSsGY.kGmvwI_qPfks.kml", "HTTP 403 for Evans My Maps")
+
+    report = build(workdir)
+
+    found = titles(colorado_frsm(workdir))
+    assert "3 - Diamond" not in found  # on the Evans My Maps
+    assert "1 - East Bowls" in found  # on the Mount Mahler My Maps
+    # Mount Toll's route text is gone with its page; the CalTopo shape stays, title-only.
+    assert descriptions(workdir)["Mount Toll Southeast Face"] == ""
+    assert report.endswith(
+        "  - mymaps/znBCC7UUSsGY.kGmvwI_qPfks.kml not downloaded: HTTP 403 for Evans My Maps"
+        " (`ski-lines fetch --refresh front-range-skimo` retries it)\n"
+        "  - pages/toll.html not downloaded: HTTP 404 for toll"
+        " (`ski-lines fetch --refresh front-range-skimo` retries it)\n"
+    )

@@ -27,15 +27,23 @@ uv run ski-lines build   # offline: cache + config -> output/<region>/<source>.g
   downloaded only once, so an interrupted fetch resumes where it stopped.
   `fetch --refresh` re-downloads cached items too, for every Source;
   `fetch --refresh <source>` (e.g. `backcountry-recon`) does so for that Source only.
+  An item that is gone for good (e.g. HTTP 404 or 410) is skipped and recorded under
+  `cache/<source>/.failed/`, so later runs don't retry it until `--refresh`; `fetch`
+  logs it and `build` leaves it out and lists it in the report. Other errors (server
+  errors, rate limiting, network failures) and failing index resources stop the fetch:
+  run it again to resume.
 - Powder Project is collected under ADR-0001: one request per 60 s, and two per route
   (its geometry and its page, for the text and statistics), so the first full crawl
   (every route worldwide) takes roughly 34-66 hours. Interrupt it at any time and
   run `fetch` again to continue; `build` uses whatever routes are cached so far and the
   report says how many are still missing.
-- `build` never touches the network. It keeps only shapes inside each Region's boundary,
-  styles them by kind from `config.toml`, writes `output/<region>/<source>.geojson` and
-  prints a report (also saved to `output/report.txt`). If the cache is missing data it
-  fails and tells you to run `fetch`.
+- `build` never touches the network. It keeps only shapes inside each Region's boundary
+  (a Powder Project Trailhead goes with its route),
+  styles them by kind from `config.toml` (each description is the Source's text, its page
+  URL and, for Sources that publish one, their caveat, e.g. Backcountry Recon's "All
+  Mapped Areas are Approximations"), writes `output/<region>/<source>.geojson` and
+  prints a report (also saved to `output/report.txt`). If the cache is missing data
+  (other than items recorded as failed) it fails and tells you to run `fetch`.
 
 Import each `output/<region>/<source>.geojson` into that Region's CalTopo map; each lands
 in a single folder named after its Source. To refresh a Source, delete its folder in
@@ -57,7 +65,8 @@ dogleg-fb8db722 = "zone"
 
 Front Range Skimo shapes can also be matched to a route by hand, by route id
 (`<peak page slug>#<route number>`, as shown in the report), or forced to have no match
-with `""` (TOML has no null), which leaves the shape title-only:
+with `""` (TOML has no null), which leaves the shape title-only and stops the report
+listing it as unmatched:
 
 ```toml
 [front-range-skimo.match]
@@ -65,8 +74,9 @@ with `""` (TOML has no null), which leaves the shape title-only:
 "mymaps/znBCC7UUSsGY.kGmvwI_qPfks/4-summit-lake-bowl-850493eb" = ""
 ```
 
-Kind overrides work for every Source. The build report lists any override that no longer
-matches a shape, or names a route that no longer exists. The format is documented in `src/ski_line_scraper/overrides.py`.
+Kind overrides work for every Source; match overrides only for Front Range Skimo. The
+build report lists any override that no longer matches a shape, names a route that no
+longer exists, or is a match override for another Source. The format is documented in `src/ski_line_scraper/overrides.py`.
 
 ## Development
 

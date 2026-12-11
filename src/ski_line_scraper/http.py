@@ -60,6 +60,21 @@ class FetchError(Exception):
     pass
 
 
+class HttpStatusError(FetchError):
+    """The server answered with a non-2xx status."""
+
+    def __init__(self, source: str, url: str, status: int) -> None:
+        super().__init__(f"{source}: HTTP {status} for {url}")
+        self.url = url
+        self.status = status
+
+    @property
+    def permanent(self) -> bool:
+        """A client error that asking again won't fix (404, 410, 403, ...), unlike
+        timeouts (408), rate limiting (429) and server errors (5xx)."""
+        return 400 <= self.status < 500 and self.status not in (408, 429)
+
+
 class DeniedPathError(FetchError):
     """A Source asked for a URL its policy forbids. Nothing was requested."""
 
@@ -74,7 +89,9 @@ class PoliteClient:
         self._last_request_end: dict[str, float] = {}
 
     def get(self, source: str, policy: FetchPolicy, url: str) -> bytes:
-        """GET `url` for `source`, waiting out its minimum gap first. Raises on non-2xx."""
+        """GET `url` for `source`, waiting out its minimum gap first.
+
+        Raises `HttpStatusError` on a non-2xx status."""
         if policy.denies(url):
             raise DeniedPathError(f"{source}: refusing to request denylisted URL {url}")
         last = self._last_request_end.get(source)
@@ -87,7 +104,7 @@ class PoliteClient:
         finally:
             self._last_request_end[source] = self._clock.monotonic()
         if not 200 <= response.status < 300:
-            raise FetchError(f"{source}: HTTP {response.status} for {url}")
+            raise HttpStatusError(source, url, response.status)
         return response.body
 
 

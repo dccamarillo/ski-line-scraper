@@ -35,6 +35,9 @@ class Shape:
 
     `description` is the Source's full text and `url` the Source page for this shape;
     both end up in the CalTopo `description` property.
+
+    `follows` is the key of another Shape of the same Source whose Region(s) this one goes
+    to wherever it lies itself (e.g. a Route's Trailhead follows the Route).
     """
 
     kind: Kind
@@ -43,6 +46,7 @@ class Shape:
     key: str
     description: str = ""
     url: str | None = None
+    follows: str | None = None
 
 
 @dataclass(frozen=True)

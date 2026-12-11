@@ -32,18 +32,16 @@ and are not written; they, and the peak pages linking to a shape's map, are kept
 
 Route text (see `front_range_skimo_routes`) is matched to Descents by `match_routes`:
 matched shapes get the route's full text and its peak page URL, unmatched Descents keep
-their title only, and both unmatched shapes and unmatched route text go in the report.
+their title only, and both unmatched shapes and unmatched route text go in the report
+(except shapes a "" override settles as having no route).
 Match overrides (``[front-range-skimo.match]`` in the overrides file: shape key -> route
 id ``<page slug>#<number>``, or "" for no match) win.
 
 Shape keys: ``caltopo/<feature id>`` for the CalTopo map (CalTopo's own stable id), and
-``mymaps/<mid>/<slug>-<hash>`` for My Maps, where `slug` is the placemark name lowercased
-with every run of non-alphanumerics replaced by "-" ("shape" if empty) and `hash` the first
-8 hex digits of the SHA-1 of the geometry's WKT rounded to 6 decimals. Duplicate keys get
-"-2", "-3", ... in document order.
+``mymaps/<mid>/<slug>-<hash>`` for My Maps, the placemark name's slug and a hash of its
+geometry (see `kml.slug_hash_key`). Duplicate keys get "-2", "-3", ... in document order.
 """
 
-import hashlib
 import json
 import re
 import xml.etree.ElementTree as ET
@@ -53,7 +51,6 @@ from html.parser import HTMLParser
 from typing import Any
 from urllib.parse import parse_qs, urlsplit
 
-import shapely
 from shapely.geometry import LineString, Point, Polygon
 from shapely.geometry.base import BaseGeometry
 
@@ -70,6 +67,7 @@ from ski_line_scraper.sources.front_range_skimo_routes import (
     shape_number_and_name,
     words,
 )
+from ski_line_scraper.sources.kml import KML, Hue, Styles, hue, placemark_geometry, slug_hash_key
 
 HOST = "www.frontrangeskimo.com"
 SITEMAP_URL = f"https://{HOST}/sitemap.xml"
@@ -93,7 +91,6 @@ _NON_PEAK_PAGES = frozenset(
     }
 )
 
-_KML = "{http://www.opengis.net/kml/2.2}"
 _SITEMAP = "{http://www.sitemaps.org/schemas/sitemap/0.9}"
 _MID = re.compile(r"[A-Za-z0-9._-]+")
 _ASCENT_WORDS = re.compile(r"\b(approach|exit|ascent|climb|trail|road)\b", re.IGNORECASE)
@@ -157,6 +154,10 @@ class DrawnShape:
 class FrontRangeSkimo:
     name = "front-range-skimo"
     title = "Front Range Skimo"
+    caveat = (
+        "Front Range Skimo: lines are approximations, and are not intended for use as a GPX track."
+    )
+    matches_route_text = True
     # robots.txt has no crawl delay; stay modest. Its disallowed paths are denylisted.
     policy = FetchPolicy(
         min_gap=5.0,
@@ -179,7 +180,10 @@ class FrontRangeSkimo:
         for slug in peak_slugs(sitemap):
             if self.policy.denies(page_url(slug)):
                 continue
-            page = parse_page(slug, session.item(page_url(slug), page_key(slug)))
+            html = session.item(page_url(slug), page_key(slug))
+            if html is None:
+                continue
+            page = parse_page(slug, html)
             for mid in page.my_maps:
                 if mid not in fetched:
                     fetched.add(mid)
@@ -189,25 +193,20 @@ class FrontRangeSkimo:
         pages = self.pages(cache)
         drawn, notes = self.drawn_shapes(cache, pages)
         matches = match_routes(drawn, pages, overrides.matches)
-        shapes = []
-        for d in drawn:
-            route = matches.by_shape.get(d.shape.key)
-            if route is not None:
-                shapes.append(replace(d.shape, description=route.text, url=route.page_url))
-            elif d.shape.key in matches.unmatched_shapes:
-                shapes.append(replace(d.shape, description="", url=None))
-            else:
-                shapes.append(d.shape)
+        shapes = [matches.apply(drawn_shape.shape) for drawn_shape in drawn]
         notes += matches.notes
         return ParseResult(shapes=shapes, notes=notes)
 
     def pages(self, cache: SourceCache) -> list[PeakPage]:
-        """Every peak page in the sitemap, with its maps and routes."""
-        return [
-            parse_page(slug, cache.read(page_key(slug)))
-            for slug in peak_slugs(cache.read(SITEMAP_KEY))
-            if not self.policy.denies(page_url(slug))
-        ]
+        """Every peak page in the sitemap, with its maps and routes (but not pages that
+        failed to download)."""
+        pages = []
+        for slug in peak_slugs(cache.read(SITEMAP_KEY)):
+            if self.policy.denies(page_url(slug)):
+                continue
+            if (html := cache.read_item(page_key(slug))) is not None:
+                pages.append(parse_page(slug, html))
+        return pages
 
     def drawn_shapes(
         self, cache: SourceCache, pages: Sequence[PeakPage] | None = None
@@ -219,8 +218,10 @@ class FrontRangeSkimo:
         drawn = _caltopo_shapes(cache.read(caltopo_key(CALTOPO_MAP_ID)), caltopo_pages, notes)
         mids = list(dict.fromkeys(mid for p in pages for mid in p.my_maps))
         for mid in mids:
+            if (kml := cache.read_item(my_maps_key(mid))) is None:
+                continue  # failed to download; `build` reports it
             linking = tuple(p for p in pages if mid in p.my_maps)
-            drawn += _my_maps_shapes(mid, cache.read(my_maps_key(mid)), linking, notes)
+            drawn += _my_maps_shapes(mid, kml, linking, notes)
         return _unique_keys(drawn), notes
 
 
@@ -286,6 +287,15 @@ class RouteMatches:
     unmatched_routes: list[RouteText]
     notes: list[str]
 
+    def apply(self, shape: Shape) -> Shape:
+        """`shape` with its matched route's text and page URL, or title-only if unmatched."""
+        route = self.by_shape.get(shape.key)
+        if route is not None:
+            return replace(shape, description=route.text, url=route.page_url)
+        if shape.key in self.unmatched_shapes:
+            return replace(shape, description="", url=None)
+        return shape
+
 
 def match_routes(
     drawn: Sequence[DrawnShape],
@@ -302,32 +312,33 @@ def match_routes(
     never match another peak's route. The best-scoring route wins; a tie is no match.
 
     `overrides` maps a shape key to a route id (``<page slug>#<number>``) to force that
-    match, or to None to force no match. Overrides naming a route no page has, or a shape
-    key no shape has, are reported.
+    match, or to None to force no match (the shape is then not reported as unmatched).
+    Overrides naming a route no page has, or a shape key no shape has, are reported.
     """
     overrides = overrides or {}
     routes = {r.id: r for page in pages for r in page.routes}
     by_shape: dict[str, RouteText] = {}
     unmatched: list[str] = []
     notes: list[str] = []
-    for d in drawn:
-        key = d.shape.key
+    for drawn_shape in drawn:
+        key = drawn_shape.shape.key
         if key in overrides:
             forced = overrides[key]
-            if forced is None:
-                route = None
-            elif (route := routes.get(forced)) is None:
+            if forced is None:  # settled by hand: title-only, and not worth reporting
+                unmatched.append(key)
+                continue
+            if (route := routes.get(forced)) is None:
                 notes.append(f"match override [{key}] = {forced}: names no route")
-        elif d.shape.kind is Kind.DESCENT:
-            route = _best_route(d)
+        elif drawn_shape.shape.kind is Kind.DESCENT:
+            route = _best_route(drawn_shape)
         else:
             continue
         if route is None:
             unmatched.append(key)
-            notes.append(f"unmatched shape: {d.shape.title} [{key}]")
+            notes.append(f"unmatched shape: {drawn_shape.shape.title} [{key}]")
         else:
             by_shape[key] = route
-    keys = {d.shape.key for d in drawn}
+    keys = {drawn_shape.shape.key for drawn_shape in drawn}
     notes += [
         f"match override [{key}] = {forced or '""'}: matches no shape"
         for key, forced in overrides.items()
@@ -339,12 +350,12 @@ def match_routes(
     return RouteMatches(by_shape, unmatched, unmatched_routes, notes)
 
 
-def _best_route(d: DrawnShape) -> RouteText | None:
-    number, name = shape_number_and_name(d.shape.title)
-    context = set(words(d.shape.title)) | set(words(d.folder or ""))
-    shared = d.shared_map or len(d.pages) > 1
+def _best_route(drawn_shape: DrawnShape) -> RouteText | None:
+    number, name = shape_number_and_name(drawn_shape.shape.title)
+    context = set(words(drawn_shape.shape.title)) | set(words(drawn_shape.folder or ""))
+    shared = drawn_shape.shared_map or len(drawn_shape.pages) > 1
     scored: list[tuple[float, RouteText]] = []
-    for page in d.pages:
+    for page in drawn_shape.pages:
         peak = peak_words(page.peak)
         if shared and not (peak and peak <= context):
             continue
@@ -428,75 +439,31 @@ def _my_maps_shapes(
     mid: str, body: bytes, pages: tuple[PeakPage, ...], notes: list[str]
 ) -> list[DrawnShape]:
     root = ET.fromstring(body)
-    styles = _KmlStyles(root)
+    styles = Styles(root)
     url = pages[0].url if len(pages) == 1 else None
     drawn = []
-    for placemark in root.iter(f"{_KML}Placemark"):
-        title = (placemark.findtext(f"{_KML}name") or "").strip()
-        geometry = _kml_geometry(placemark)
+    for placemark in root.iter(f"{KML}Placemark"):
+        title = (placemark.findtext(f"{KML}name") or "").strip()
+        geometry = placemark_geometry(placemark)
         if geometry is None:
             notes.append(f"My Maps {mid}: skipped '{title}' (unsupported geometry)")
             continue
-        style_id = (placemark.findtext(f"{_KML}styleUrl") or "").lstrip("#")
+        line_colour = styles.colour(placemark.findtext(f"{KML}styleUrl") or "", "LineStyle")
         kind = _kind(
             geometry,
             title,
-            ascent_style=styles.line_is_red(style_id),
+            ascent_style=hue(line_colour) is Hue.RED,
             parking_style=False,
         )
         shape = Shape(
             kind=kind,
             title=title or "Untitled",
             geometry=geometry,
-            key=f"mymaps/{mid}/{_slug_hash(title, geometry)}",
+            key=f"mymaps/{mid}/{slug_hash_key(title, geometry)}",
             url=url,
         )
         drawn.append(DrawnShape(shape, pages))
     return drawn
-
-
-def _kml_geometry(placemark: ET.Element) -> BaseGeometry | None:
-    if (el := placemark.find(f"{_KML}Point")) is not None:
-        return Point(_kml_coords(el)[0])
-    if (el := placemark.find(f"{_KML}LineString")) is not None:
-        coords = _kml_coords(el)
-        return LineString(coords) if len(coords) >= 2 else None
-    if (el := placemark.find(f"{_KML}Polygon")) is not None:
-        outer = el.find(f"{_KML}outerBoundaryIs")
-        if outer is None:
-            return None
-        holes = [_kml_coords(inner) for inner in el.findall(f"{_KML}innerBoundaryIs")]
-        return Polygon(_kml_coords(outer), holes)
-    return None
-
-
-def _kml_coords(el: ET.Element) -> list[tuple[float, float]]:
-    text = el.findtext(f".//{_KML}coordinates") or ""
-    return [(float(t.split(",")[0]), float(t.split(",")[1])) for t in text.split()]
-
-
-class _KmlStyles:
-    """Resolves a My Maps placemark's styleUrl (Style, or StyleMap's "normal" Style)."""
-
-    def __init__(self, root: ET.Element) -> None:
-        self._styles = {s.get("id", ""): s for s in root.iter(f"{_KML}Style")}
-        self._maps: dict[str, str] = {}
-        for style_map in root.iter(f"{_KML}StyleMap"):
-            for pair in style_map.findall(f"{_KML}Pair"):
-                if pair.findtext(f"{_KML}key") == "normal":
-                    url = pair.findtext(f"{_KML}styleUrl") or ""
-                    self._maps[style_map.get("id", "")] = url.lstrip("#")
-
-    def _find(self, style_id: str, path: str) -> str:
-        style = self._styles.get(self._maps.get(style_id, style_id))
-        return "" if style is None else (style.findtext(path) or "").strip()
-
-    def line_is_red(self, style_id: str) -> bool:
-        colour = self._find(style_id, f"{_KML}LineStyle/{_KML}color")  # aabbggrr
-        if len(colour) != 8:
-            return False
-        blue, green, red = (int(colour[i : i + 2], 16) for i in (2, 4, 6))
-        return red >= 0x80 and green < 0x80 and blue < 0x80
 
 
 def _kind(geometry: BaseGeometry, title: str, *, ascent_style: bool, parking_style: bool) -> Kind:
@@ -511,18 +478,14 @@ def _kind(geometry: BaseGeometry, title: str, *, ascent_style: bool, parking_sty
     return Kind.DESCENT
 
 
-def _slug_hash(name: str, geometry: BaseGeometry) -> str:
-    slug = re.sub(r"[^a-z0-9]+", "-", name.lower()).strip("-") or "shape"
-    wkt = shapely.to_wkt(geometry, rounding_precision=6, trim=True)
-    return f"{slug}-{hashlib.sha1(wkt.encode()).hexdigest()[:8]}"
-
-
 def _unique_keys(drawn: Sequence[DrawnShape]) -> list[DrawnShape]:
     seen: dict[str, int] = {}
     result = []
-    for d in drawn:
-        seen[d.shape.key] = seen.get(d.shape.key, 0) + 1
-        if seen[d.shape.key] > 1:
-            d = replace(d, shape=replace(d.shape, key=f"{d.shape.key}-{seen[d.shape.key]}"))
-        result.append(d)
+    for drawn_shape in drawn:
+        key = drawn_shape.shape.key
+        seen[key] = seen.get(key, 0) + 1
+        if seen[key] > 1:
+            renamed = replace(drawn_shape.shape, key=f"{key}-{seen[key]}")
+            drawn_shape = replace(drawn_shape, shape=renamed)
+        result.append(drawn_shape)
     return result

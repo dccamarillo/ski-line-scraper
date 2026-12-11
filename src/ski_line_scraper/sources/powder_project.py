@@ -16,14 +16,17 @@ crawl (two requests per route, so 34-66 hours for every route worldwide) resumes
 it stopped. Region filtering happens in `build`.
 
 Kinds: a route the API draws as a ride (`drawRide` = 1, surface "Doubletrack") is an
-Ascent; every other route (ski lines: `drawTrail` = 1, surface "Singletrack") is a
-Descent. Each route's start point is also a Trailhead, titled "<route title> trailhead".
+Ascent; every other route (Descents: `drawTrail` = 1, surface "Singletrack") is a
+Descent. Each route's start point is also a Trailhead, titled "<route title> trailhead",
+that goes to the Region(s) of its route.
 A route's description is its page's statistics and text (see `powder_project_pages`),
 then the page URL; its Trailhead carries the URL only.
 
 Shape keys: `<id>` for the route and `<id>-trailhead` for its start point.
 Routes listed in the sitemaps but not fetched yet are left out and counted in the report.
 Routes whose JSON is cached but page is not are kept without text, and counted too.
+Routes or pages that failed to download (see `fetch`) are left out the same way, but not
+counted: `build` lists them.
 """
 
 import json
@@ -66,6 +69,8 @@ def page_key(route_id: str) -> str:
 class PowderProject:
     name = "powder-project"
     title = "Powder Project"
+    caveat = ""
+    matches_route_text = False
     # robots.txt: Crawl-delay 60, plus its Disallow list; the GPX download needs a login.
     policy = FetchPolicy(
         min_gap=60.0,
@@ -94,6 +99,8 @@ class PowderProject:
         shapes: list[Shape] = []
         unfetched = pageless = 0
         for route_id, page_url in _routes(lambda _url, key: cache.read(key)):
+            if cache.failure(route_key(route_id)) is not None:
+                continue  # failed to download; `build` reports it
             if not cache.has(route_key(route_id)):
                 unfetched += 1
                 continue
@@ -101,7 +108,7 @@ class PowderProject:
             text = ""
             if cache.has(page_key(route_id)):
                 text = page_text(cache.read(page_key(route_id)))
-            else:
+            elif cache.failure(page_key(route_id)) is None:
                 pageless += 1
             shapes += _route_shapes(route_id, page_url, feature, text)
         notes = []
@@ -151,6 +158,7 @@ def _route_shapes(route_id: str, page_url: str, feature: dict[str, Any], text: s
             Point(lon, lat),
             key=f"{route_id}-trailhead",
             url=page_url,
+            follows=route_id,
         )
     )
     return shapes

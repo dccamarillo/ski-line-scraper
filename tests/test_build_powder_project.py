@@ -22,7 +22,7 @@ from typing import Any
 import pytest
 
 from ski_line_scraper.build import run_build
-from ski_line_scraper.cache import MissingCacheError
+from ski_line_scraper.cache import MissingCacheError, SourceCache
 from ski_line_scraper.config import load_config
 from ski_line_scraper.sources.powder_project import PowderProject
 from tests.support import FIXTURE_CACHE, write_test_config
@@ -237,4 +237,49 @@ def test_descriptions_include_need_to_know_before_the_description(workdir: Path)
         "This is a steep and committing ski line and requires the ability to self-arrest.\n"
         "\n"
         "https://www.powderproject.com/trail/7000295/central-gully"
+    )
+
+
+def move_start(workdir: Path, route_id: str, lon: float, lat: float) -> None:
+    path = workdir / "cache" / "powder-project" / "routes" / f"{route_id}.json"
+    feature = json.loads(path.read_text())
+    feature["properties"]["start"] = [lon, lat]
+    path.write_text(json.dumps(feature))
+
+
+def test_a_trailhead_goes_to_the_region_of_its_route_wherever_it_lies(workdir: Path) -> None:
+    # Dragontail Couloir (Colorado) starting just north of the border, in Wyoming; Border
+    # Chute (Wyoming) starting just south of it, in Colorado.
+    move_start(workdir, "7000143", -105.67715, 41.01)
+    move_start(workdir, "9900001", -106.2, 40.99)
+
+    build(workdir)
+
+    found = set(shapes_by_title(colorado_pp(workdir)))
+    assert "Dragontail Couloir trailhead" in found
+    assert "Border Chute trailhead" not in found
+
+
+def test_routes_and_pages_that_failed_to_download_are_absent_and_reported(
+    workdir: Path,
+) -> None:
+    cache = SourceCache(workdir / "cache", "powder-project")
+    (workdir / "cache" / "powder-project" / "routes" / "7000143.json").unlink()
+    cache.record_failure("routes/7000143.json", "HTTP 410 for route 7000143")
+    for route_id in ("7000857", "9900001"):
+        cache.record_failure(f"pages/{route_id}.html", f"HTTP 404 for page {route_id}")
+
+    report = build(workdir)
+
+    assert "Dragontail Couloir" not in shapes_by_title(colorado_pp(workdir))
+    assert report == (
+        "Colorado / Powder Project: 1 Ascent, 1 Trailhead\n"
+        "\n"
+        "Powder Project:\n"
+        "  - pages/7000857.html not downloaded: HTTP 404 for page 7000857"
+        " (`ski-lines fetch --refresh powder-project` retries it)\n"
+        "  - pages/9900001.html not downloaded: HTTP 404 for page 9900001"
+        " (`ski-lines fetch --refresh powder-project` retries it)\n"
+        "  - routes/7000143.json not downloaded: HTTP 410 for route 7000143"
+        " (`ski-lines fetch --refresh powder-project` retries it)\n"
     )

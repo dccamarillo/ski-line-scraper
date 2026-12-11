@@ -12,9 +12,10 @@ by Shape `key` (see `model.Shape`)::
     "caltopo/7737685b-..." = ""       # "" forces no match: the shape stays title-only
 
 Every Source gets its overrides in `parse` (see `sources.Source`); only Sources that
-match route text to shapes use `match`. Kind overrides apply to every Source, in
-`build`, after the Source's parse. An override whose Source or shape key matches
-nothing, or whose route id names no route, is listed in the build report.
+match route text to shapes use `match` (`build` lists match overrides for any other
+Source in the report). Kind overrides apply to every Source, in `build`, after the
+Source's parse. An override whose Source or shape key matches nothing, or whose route id
+names no route, is listed in the build report.
 
 To add a kind of override, add a field to `SourceOverrides` and a branch in
 `_load_source`.
@@ -44,7 +45,8 @@ class SourceOverrides:
 
 @dataclass(frozen=True)
 class Overrides:
-    by_source: dict[str, SourceOverrides] = field(default_factory=dict)  # Source name ->
+    # Source name -> that Source's overrides
+    by_source: dict[str, SourceOverrides] = field(default_factory=dict)
 
     def for_source(self, name: str) -> SourceOverrides:
         return self.by_source.get(name, SourceOverrides())

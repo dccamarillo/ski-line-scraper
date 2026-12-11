@@ -10,8 +10,7 @@ from ski_line_scraper.config import load_config
 from ski_line_scraper.fetch import run_fetch
 from ski_line_scraper.http import Response
 from ski_line_scraper.sources.powder_project import PowderProject
-from tests.support import FIXTURE_CACHE, write_test_config
-from tests.test_fetch import FakeClock, FakeTransport
+from tests.support import FIXTURE_CACHE, FakeClock, FakeTransport, write_test_config
 
 PP = "https://www.powderproject.com"
 CACHED = FIXTURE_CACHE / "powder-project"
