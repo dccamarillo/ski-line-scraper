@@ -32,7 +32,8 @@ uv run ski-lines build   # offline: cache + config -> output/<region>/<source>.g
   (every route worldwide) takes roughly 34-66 hours. Interrupt it at any time and
   run `fetch` again to continue; `build` uses whatever routes are cached so far and the
   report says how many are still missing.
-- `build` never touches the network. It keeps only shapes inside each Region's boundary,
+- `build` never touches the network. It keeps only shapes inside each Region's boundary
+  (a Powder Project Trailhead goes with its route),
   styles them by kind from `config.toml` (each description is the Source's text, its page
   URL and, for Sources that publish one, their caveat, e.g. Backcountry Recon's "All
   Mapped Areas are Approximations"), writes `output/<region>/<source>.geojson` and

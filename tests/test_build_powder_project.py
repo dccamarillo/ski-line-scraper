@@ -238,3 +238,23 @@ def test_descriptions_include_need_to_know_before_the_description(workdir: Path)
         "\n"
         "https://www.powderproject.com/trail/7000295/central-gully"
     )
+
+
+def move_start(workdir: Path, route_id: str, lon: float, lat: float) -> None:
+    path = workdir / "cache" / "powder-project" / "routes" / f"{route_id}.json"
+    feature = json.loads(path.read_text())
+    feature["properties"]["start"] = [lon, lat]
+    path.write_text(json.dumps(feature))
+
+
+def test_a_trailhead_goes_to_the_region_of_its_route_wherever_it_lies(workdir: Path) -> None:
+    # Dragontail Couloir (Colorado) starting just north of the border, in Wyoming; Border
+    # Chute (Wyoming) starting just south of it, in Colorado.
+    move_start(workdir, "7000143", -105.67715, 41.01)
+    move_start(workdir, "9900001", -106.2, 40.99)
+
+    build(workdir)
+
+    found = set(shapes_by_title(colorado_pp(workdir)))
+    assert "Dragontail Couloir trailhead" in found
+    assert "Border Chute trailhead" not in found

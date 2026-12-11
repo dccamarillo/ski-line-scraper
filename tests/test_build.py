@@ -398,3 +398,22 @@ def test_a_sources_caveat_ends_every_description_of_its_shapes(workdir: Path) ->
         "Both": "Steep.\n\nhttps://stub.example/both\n\nStub shapes are rough sketches.",
         "Neither": "Stub shapes are rough sketches.",
     }
+
+
+def test_a_shape_that_follows_another_goes_to_that_shapes_regions(workdir: Path) -> None:
+    golden, wyoming = Point(-105.22, 39.75), Point(-106.2, 41.5)
+    stub = StubSource(
+        ParseResult(
+            shapes=[
+                Shape(Kind.DESCENT, "Inside", golden.buffer(0.001).exterior, key="inside"),
+                Shape(Kind.TRAILHEAD, "Inside TH", wyoming, key="inside-th", follows="inside"),
+                Shape(Kind.DESCENT, "Outside", wyoming.buffer(0.001).exterior, key="outside"),
+                Shape(Kind.TRAILHEAD, "Outside TH", golden, key="outside-th", follows="outside"),
+            ]
+        )
+    )
+
+    run_build(load_config(workdir / "config.toml"), [stub])
+
+    path = workdir / "output" / "colorado" / "stub.geojson"
+    assert set(by_title(json.loads(path.read_text()))) == {"Inside", "Inside TH"}

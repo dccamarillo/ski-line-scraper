@@ -17,7 +17,8 @@ it stopped. Region filtering happens in `build`.
 
 Kinds: a route the API draws as a ride (`drawRide` = 1, surface "Doubletrack") is an
 Ascent; every other route (Descents: `drawTrail` = 1, surface "Singletrack") is a
-Descent. Each route's start point is also a Trailhead, titled "<route title> trailhead".
+Descent. Each route's start point is also a Trailhead, titled "<route title> trailhead",
+that goes to the Region(s) of its route.
 A route's description is its page's statistics and text (see `powder_project_pages`),
 then the page URL; its Trailhead carries the URL only.
 
@@ -153,6 +154,7 @@ def _route_shapes(route_id: str, page_url: str, feature: dict[str, Any], text: s
             Point(lon, lat),
             key=f"{route_id}-trailhead",
             url=page_url,
+            follows=route_id,
         )
     )
     return shapes
