@@ -57,7 +57,8 @@ dogleg-fb8db722 = "zone"
 
 Front Range Skimo shapes can also be matched to a route by hand, by route id
 (`<peak page slug>#<route number>`, as shown in the report), or forced to have no match
-with `""` (TOML has no null), which leaves the shape title-only:
+with `""` (TOML has no null), which leaves the shape title-only and stops the report
+listing it as unmatched:
 
 ```toml
 [front-range-skimo.match]

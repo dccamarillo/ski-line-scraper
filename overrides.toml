@@ -15,7 +15,7 @@
 #
 # Force a Front Range Skimo shape's route text, by route id "<peak page slug>#<route
 # number>" (as in the report's "unmatched route text: Apron Bowl [evans#4]"), or force
-# no match with "" (the shape stays title-only):
+# no match with "" (the shape stays title-only and is no longer reported as unmatched):
 #
 # [front-range-skimo.match]
 # "mymaps/znBCC7UUSsGY.kGmvwI_qPfks/4-summit-lake-bowl-850493eb" = "evans#4"

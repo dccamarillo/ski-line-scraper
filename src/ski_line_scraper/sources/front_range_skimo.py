@@ -32,7 +32,8 @@ and are not written; they, and the peak pages linking to a shape's map, are kept
 
 Route text (see `front_range_skimo_routes`) is matched to Descents by `match_routes`:
 matched shapes get the route's full text and its peak page URL, unmatched Descents keep
-their title only, and both unmatched shapes and unmatched route text go in the report.
+their title only, and both unmatched shapes and unmatched route text go in the report
+(except shapes a "" override settles as having no route).
 Match overrides (``[front-range-skimo.match]`` in the overrides file: shape key -> route
 id ``<page slug>#<number>``, or "" for no match) win.
 
@@ -299,8 +300,8 @@ def match_routes(
     never match another peak's route. The best-scoring route wins; a tie is no match.
 
     `overrides` maps a shape key to a route id (``<page slug>#<number>``) to force that
-    match, or to None to force no match. Overrides naming a route no page has, or a shape
-    key no shape has, are reported.
+    match, or to None to force no match (the shape is then not reported as unmatched).
+    Overrides naming a route no page has, or a shape key no shape has, are reported.
     """
     overrides = overrides or {}
     routes = {r.id: r for page in pages for r in page.routes}
@@ -311,9 +312,10 @@ def match_routes(
         key = drawn_shape.shape.key
         if key in overrides:
             forced = overrides[key]
-            if forced is None:
-                route = None
-            elif (route := routes.get(forced)) is None:
+            if forced is None:  # settled by hand: title-only, and not worth reporting
+                unmatched.append(key)
+                continue
+            if (route := routes.get(forced)) is None:
                 notes.append(f"match override [{key}] = {forced}: names no route")
         elif drawn_shape.shape.kind is Kind.DESCENT:
             route = _best_route(drawn_shape)

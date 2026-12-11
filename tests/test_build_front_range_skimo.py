@@ -249,9 +249,10 @@ def test_match_overrides_force_a_match_or_no_match_by_shape_key_and_route_id(
     assert found["4- Summit Lake Bowl"].endswith("\n\nhttps://www.frontrangeskimo.com/evans")
     assert f"unmatched shape: 4- Summit Lake Bowl [{summit_lake_bowl}]" not in report
     assert "[evans#4]" not in report
-    # A no-match override leaves even a shape that would match title-only, and reports it.
+    # A no-match override leaves even a shape that would match title-only; that settles it,
+    # so the shape is not reported as unmatched.
     assert found["Mount Toll Southeast Face"] == ""
-    assert f"unmatched shape: Mount Toll Southeast Face [{toll_face}]" in report
+    assert toll_face not in report
     assert "unmatched route text: Southeast Face [toll#1]" in report
 
 
