@@ -1,0 +1,31 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<urlset xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xmlns:image="http://www.google.com/schemas/sitemap-image/1.1" xmlns="http://www.sitemaps.org/schemas/sitemap/0.9" xsi:schemaLocation="http://www.sitemaps.org/schemas/sitemap/0.9 http://www.sitemaps.org/schemas/sitemap/0.9/sitemap.xsd http://www.google.com/schemas/sitemap-image/1.1 http://www.google.com/schemas/sitemap-image/1.1/sitemap-image.xsd">
+  <url>
+    <loc>https://www.powderproject.com/trail/7000143/dragontail-couloir</loc>
+    <image:image>
+      <image:loc>https://powderproject.com/assets/photos/ski/7001256_medium_1553894070.jpg</image:loc>
+    </image:image>
+    <lastmod>2025-01-18</lastmod>
+  </url>
+  <url>
+    <loc>https://www.powderproject.com/trail/7000295/central-gully</loc>
+    <image:image>
+      <image:loc>https://powderproject.com/assets/photos/ski/7000349_medium_1553888395.jpg</image:loc>
+    </image:image>
+    <lastmod>2026-12-04</lastmod>
+  </url>
+  <url>
+    <loc>https://www.powderproject.com/trail/7000857/mt-rainier-south-face-via-fuhrer-finger</loc>
+    <image:image>
+      <image:loc>https://powderproject.com/assets/photos/ski/7000398_medium_1553888486.jpg</image:loc>
+    </image:image>
+    <lastmod>2026-12-04</lastmod>
+  </url>
+  <url>
+    <loc>https://www.powderproject.com/trail/7000858/torreys-peak</loc>
+    <image:image>
+      <image:loc>https://powderproject.com/assets/photos/ski/7001003_medium_1553893495.jpg</image:loc>
+    </image:image>
+    <lastmod>2026-12-05</lastmod>
+  </url>
+</urlset>

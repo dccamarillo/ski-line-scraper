@@ -1,0 +1,280 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<kml xmlns="http://www.opengis.net/kml/2.2">
+  <Document>
+    <name>Mount Evans</name>
+    <description/>
+    <Style id="icon-1377-labelson-nodesc">
+      <IconStyle>
+        <scale>1.1</scale>
+        <Icon>
+          <href>https://www.gstatic.com/mapspro/images/stock/1377-rec-mountain.png</href>
+        </Icon>
+      </IconStyle>
+      <BalloonStyle>
+        <text><![CDATA[<h3>$[name]</h3>]]></text>
+      </BalloonStyle>
+    </Style>
+    <Style id="icon-503-DB4436-labelson-nodesc">
+      <IconStyle>
+        <color>ff3644db</color>
+        <scale>1.1</scale>
+        <Icon>
+          <href>https://www.gstatic.com/mapspro/images/stock/503-wht-blank_maps.png</href>
+        </Icon>
+        <hotSpot x="16" xunits="pixels" y="32" yunits="insetPixels"/>
+      </IconStyle>
+      <BalloonStyle>
+        <text><![CDATA[<h3>$[name]</h3>]]></text>
+      </BalloonStyle>
+    </Style>
+    <Style id="line-4186F0-3519-nodesc-normal">
+      <LineStyle>
+        <color>fff08641</color>
+        <width>3.519</width>
+      </LineStyle>
+      <BalloonStyle>
+        <text><![CDATA[<h3>$[name]</h3>]]></text>
+      </BalloonStyle>
+    </Style>
+    <Style id="line-4186F0-3519-nodesc-highlight">
+      <LineStyle>
+        <color>fff08641</color>
+        <width>5.2785</width>
+      </LineStyle>
+      <BalloonStyle>
+        <text><![CDATA[<h3>$[name]</h3>]]></text>
+      </BalloonStyle>
+    </Style>
+    <StyleMap id="line-4186F0-3519-nodesc">
+      <Pair>
+        <key>normal</key>
+        <styleUrl>#line-4186F0-3519-nodesc-normal</styleUrl>
+      </Pair>
+      <Pair>
+        <key>highlight</key>
+        <styleUrl>#line-4186F0-3519-nodesc-highlight</styleUrl>
+      </Pair>
+    </StyleMap>
+    <Style id="line-4186F0-3713-nodesc-normal">
+      <LineStyle>
+        <color>fff08641</color>
+        <width>3.713</width>
+      </LineStyle>
+      <BalloonStyle>
+        <text><![CDATA[<h3>$[name]</h3>]]></text>
+      </BalloonStyle>
+    </Style>
+    <Style id="line-4186F0-3713-nodesc-highlight">
+      <LineStyle>
+        <color>fff08641</color>
+        <width>5.5695</width>
+      </LineStyle>
+      <BalloonStyle>
+        <text><![CDATA[<h3>$[name]</h3>]]></text>
+      </BalloonStyle>
+    </Style>
+    <StyleMap id="line-4186F0-3713-nodesc">
+      <Pair>
+        <key>normal</key>
+        <styleUrl>#line-4186F0-3713-nodesc-normal</styleUrl>
+      </Pair>
+      <Pair>
+        <key>highlight</key>
+        <styleUrl>#line-4186F0-3713-nodesc-highlight</styleUrl>
+      </Pair>
+    </StyleMap>
+    <Style id="line-4186F0-3906-nodesc-normal">
+      <LineStyle>
+        <color>fff08641</color>
+        <width>3.906</width>
+      </LineStyle>
+      <BalloonStyle>
+        <text><![CDATA[<h3>$[name]</h3>]]></text>
+      </BalloonStyle>
+    </Style>
+    <Style id="line-4186F0-3906-nodesc-highlight">
+      <LineStyle>
+        <color>fff08641</color>
+        <width>5.859</width>
+      </LineStyle>
+      <BalloonStyle>
+        <text><![CDATA[<h3>$[name]</h3>]]></text>
+      </BalloonStyle>
+    </Style>
+    <StyleMap id="line-4186F0-3906-nodesc">
+      <Pair>
+        <key>normal</key>
+        <styleUrl>#line-4186F0-3906-nodesc-normal</styleUrl>
+      </Pair>
+      <Pair>
+        <key>highlight</key>
+        <styleUrl>#line-4186F0-3906-nodesc-highlight</styleUrl>
+      </Pair>
+    </StyleMap>
+    <Style id="line-4186F0-4100-nodesc-normal">
+      <LineStyle>
+        <color>fff08641</color>
+        <width>4.1</width>
+      </LineStyle>
+      <BalloonStyle>
+        <text><![CDATA[<h3>$[name]</h3>]]></text>
+      </BalloonStyle>
+    </Style>
+    <Style id="line-4186F0-4100-nodesc-highlight">
+      <LineStyle>
+        <color>fff08641</color>
+        <width>6.15</width>
+      </LineStyle>
+      <BalloonStyle>
+        <text><![CDATA[<h3>$[name]</h3>]]></text>
+      </BalloonStyle>
+    </Style>
+    <StyleMap id="line-4186F0-4100-nodesc">
+      <Pair>
+        <key>normal</key>
+        <styleUrl>#line-4186F0-4100-nodesc-normal</styleUrl>
+      </Pair>
+      <Pair>
+        <key>highlight</key>
+        <styleUrl>#line-4186F0-4100-nodesc-highlight</styleUrl>
+      </Pair>
+    </StyleMap>
+    <Style id="line-DB4436-1200-nodesc-normal">
+      <LineStyle>
+        <color>ff3644db</color>
+        <width>1.2</width>
+      </LineStyle>
+      <BalloonStyle>
+        <text><![CDATA[<h3>$[name]</h3>]]></text>
+      </BalloonStyle>
+    </Style>
+    <Style id="line-DB4436-1200-nodesc-highlight">
+      <LineStyle>
+        <color>ff3644db</color>
+        <width>1.8</width>
+      </LineStyle>
+      <BalloonStyle>
+        <text><![CDATA[<h3>$[name]</h3>]]></text>
+      </BalloonStyle>
+    </Style>
+    <StyleMap id="line-DB4436-1200-nodesc">
+      <Pair>
+        <key>normal</key>
+        <styleUrl>#line-DB4436-1200-nodesc-normal</styleUrl>
+      </Pair>
+      <Pair>
+        <key>highlight</key>
+        <styleUrl>#line-DB4436-1200-nodesc-highlight</styleUrl>
+      </Pair>
+    </StyleMap>
+    <Folder>
+      <name>Untitled layer</name>
+      <Placemark>
+        <name>Summit Lake Trailhead</name>
+        <styleUrl>#icon-503-DB4436-labelson-nodesc</styleUrl>
+        <Point>
+          <coordinates>
+            -105.6403899,39.5985046,0
+          </coordinates>
+        </Point>
+      </Placemark>
+      <Placemark>
+        <name>1 - North Face Steep</name>
+        <styleUrl>#line-4186F0-3519-nodesc</styleUrl>
+        <LineString>
+          <tessellate>1</tessellate>
+          <coordinates>
+            -105.6450248,39.5880131,0
+            -105.644542,39.5884017,0
+            -105.6443489,39.5886746,0
+            -105.6442952,39.5890136,0
+            -105.6442845,39.5895179,0
+            -105.6445312,39.5900057,0
+          </coordinates>
+        </LineString>
+      </Placemark>
+      <Placemark>
+        <name>3 - Diamond</name>
+        <styleUrl>#line-4186F0-4100-nodesc</styleUrl>
+        <LineString>
+          <tessellate>1</tessellate>
+          <coordinates>
+            -105.6485546,39.5890219,0
+            -105.6486297,39.5894022,0
+            -105.6486297,39.5899975,0
+            -105.6486404,39.5905597,0
+            -105.6486404,39.5908408,0
+          </coordinates>
+        </LineString>
+      </Placemark>
+      <Placemark>
+        <name>4- Summit Lake Bowl</name>
+        <styleUrl>#line-4186F0-3906-nodesc</styleUrl>
+        <LineString>
+          <tessellate>1</tessellate>
+          <coordinates>
+            -105.6499064,39.5898735,0
+            -105.6488335,39.5910475,0
+          </coordinates>
+        </LineString>
+      </Placemark>
+      <Placemark>
+        <name>2 - North Face Moderate</name>
+        <styleUrl>#line-4186F0-3713-nodesc</styleUrl>
+        <LineString>
+          <tessellate>1</tessellate>
+          <coordinates>
+            -105.6456685,39.5905101,0
+            -105.6463873,39.5892782,0
+            -105.6471491,39.5881041,0
+          </coordinates>
+        </LineString>
+      </Placemark>
+      <Placemark>
+        <name>Mount Evans Parking Lot</name>
+        <styleUrl>#icon-503-DB4436-labelson-nodesc</styleUrl>
+        <Point>
+          <coordinates>
+            -105.642128,39.5876659,0
+          </coordinates>
+        </Point>
+      </Placemark>
+      <Placemark>
+        <name><![CDATA[Mount Evans 14,265']]></name>
+        <styleUrl>#icon-1377-labelson-nodesc</styleUrl>
+        <Point>
+          <coordinates>
+            -105.6438392,39.5882984,0
+          </coordinates>
+        </Point>
+      </Placemark>
+      <Placemark>
+        <name>Approach from Summit Lake</name>
+        <styleUrl>#line-DB4436-1200-nodesc</styleUrl>
+        <LineString>
+          <tessellate>1</tessellate>
+          <coordinates>
+            -105.6400466,39.5982814,0
+            -105.6405616,39.5978515,0
+            -105.6408405,39.5973721,0
+            -105.6407762,39.5970579,0
+            -105.6404972,39.5968099,0
+            -105.6408298,39.5966032,0
+            -105.6415165,39.5964297,0
+            -105.6417632,39.5962147,0
+            -105.6424606,39.5958013,0
+            -105.6436729,39.5950655,0
+            -105.6432545,39.5945943,0
+            -105.6440163,39.5938916,0
+            -105.6436086,39.5934948,0
+            -105.6433403,39.593255,0
+            -105.6436515,39.5926597,0
+            -105.6444025,39.5919487,0
+            -105.6440806,39.5909235,0
+            -105.6446385,39.5906093,0
+          </coordinates>
+        </LineString>
+      </Placemark>
+    </Folder>
+  </Document>
+</kml>
