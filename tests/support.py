@@ -4,7 +4,7 @@ from collections.abc import Mapping
 from dataclasses import dataclass, field
 from pathlib import Path
 
-from ski_line_scraper.http import Response
+from ski_line_scraper.http import FetchError, Response
 
 REPO = Path(__file__).resolve().parent.parent
 FIXTURE_CACHE = Path(__file__).resolve().parent / "fixtures" / "cache"
@@ -92,6 +92,9 @@ class Request:
     at: float
 
 
+NETWORK_ERROR = 0
+
+
 @dataclass
 class FakeTransport:
     """Serves scripted bodies by URL (404 otherwise), or a scripted error status, and logs
@@ -101,9 +104,17 @@ class FakeTransport:
     responses: dict[str, bytes]
     log: list[Request] = field(default_factory=list)
     statuses: dict[str, int] = field(default_factory=dict)
+    # Per URL, failures served (in order) before the normal response: an HTTP status, or
+    # NETWORK_ERROR for a connection failure such as a TLS handshake timeout.
+    flaky: dict[str, list[int]] = field(default_factory=dict)
 
     def get(self, url: str, headers: Mapping[str, str]) -> Response:
         self.log.append(Request(url, dict(headers), self.clock.monotonic()))
+        if self.flaky.get(url):
+            failure = self.flaky[url].pop(0)
+            if failure == NETWORK_ERROR:
+                raise FetchError(f"request to {url} failed: handshake timed out")
+            return Response(failure, b"error")
         if url in self.statuses:
             return Response(self.statuses[url], b"error")
         if url in self.responses:

@@ -4,10 +4,14 @@ Politeness is enforced here, centrally, from each Source's `FetchPolicy`:
 - a minimum gap between the end of one request and the start of the next, per Source
 - a denylist of URL patterns that are never requested
 - a browser-like User-Agent (some Sources block bot User-Agents)
+- retries with growing waits for transient failures (network errors, 408, 429, 5xx), so
+  one blip doesn't end a crawl that takes days; only when every retry fails does the
+  error propagate
 
 The network (`Transport`) and time (`Clock`) are injected so tests can script them.
 """
 
+import logging
 import time
 from collections.abc import Mapping
 from dataclasses import dataclass
@@ -16,6 +20,8 @@ from typing import Protocol
 from urllib.parse import urlsplit
 
 import httpx
+
+log = logging.getLogger(__name__)
 
 BROWSER_USER_AGENT = (
     "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 "
@@ -79,21 +85,50 @@ class DeniedPathError(FetchError):
     """A Source asked for a URL its policy forbids. Nothing was requested."""
 
 
+# Seconds to wait before each retry of a transiently failing request: about 50 minutes
+# in total, long enough to ride out a dropped connection or a short outage.
+RETRY_WAITS: tuple[float, ...] = (60.0, 300.0, 900.0, 1800.0)
+
+
+def _is_transient(error: FetchError) -> bool:
+    if isinstance(error, HttpStatusError):
+        return not error.permanent
+    return not isinstance(error, DeniedPathError)
+
+
 class PoliteClient:
     def __init__(
-        self, transport: Transport, clock: Clock, user_agent: str = BROWSER_USER_AGENT
+        self,
+        transport: Transport,
+        clock: Clock,
+        user_agent: str = BROWSER_USER_AGENT,
+        retry_waits: tuple[float, ...] = RETRY_WAITS,
     ) -> None:
         self._transport = transport
         self._clock = clock
         self._headers = {"User-Agent": user_agent}
+        self._retry_waits = retry_waits
         self._last_request_end: dict[str, float] = {}
 
     def get(self, source: str, policy: FetchPolicy, url: str) -> bytes:
-        """GET `url` for `source`, waiting out its minimum gap first.
+        """GET `url` for `source`, waiting out its minimum gap first and retrying
+        transient failures.
 
-        Raises `HttpStatusError` on a non-2xx status."""
+        Raises `HttpStatusError` on a non-2xx status that is permanent or outlasts the
+        retries, and `FetchError` on a network failure that outlasts them."""
         if policy.denies(url):
             raise DeniedPathError(f"{source}: refusing to request denylisted URL {url}")
+        for wait in self._retry_waits:
+            try:
+                return self._get_once(source, policy, url)
+            except FetchError as e:
+                if not _is_transient(e):
+                    raise
+                log.warning("%s: %s; retrying in %.0f s", source, e, wait)
+                self._clock.sleep(wait)
+        return self._get_once(source, policy, url)
+
+    def _get_once(self, source: str, policy: FetchPolicy, url: str) -> bytes:
         last = self._last_request_end.get(source)
         if last is not None:
             wait = last + policy.min_gap - self._clock.monotonic()

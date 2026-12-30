@@ -15,6 +15,7 @@ from ski_line_scraper.sources.backcountry_recon import BackcountryRecon
 from tests.support import (
     BCR_INDEX_URL,
     FIXTURE_CACHE,
+    NETWORK_ERROR,
     FakeClock,
     FakeTransport,
     write_test_config,
@@ -173,8 +174,27 @@ def test_refresh_retries_a_recorded_failed_item(workdir: Path) -> None:
     assert (workdir / "cache" / "listing" / "items" / "gone").read_text() == f"body of {gone}"
 
 
+@pytest.mark.parametrize("failure", [NETWORK_ERROR, 408, 429, 500, 503])
+def test_a_transient_failure_is_retried_with_backoff_and_the_fetch_carries_on(
+    workdir: Path, failure: int
+) -> None:
+    clock = FakeClock()
+    config = load_config(workdir / "config.toml")
+    item = "https://listing.example/busy"
+    transport = FakeTransport(clock, listing(item), flaky={item: [failure, failure]})
+
+    run_fetch(config, transport, clock, [ListingSource()])
+
+    assert transport.urls == [ListingSource.index_url, item, item, item]
+    attempts = [r.at for r in transport.log if r.url == item]
+    first_wait, second_wait = attempts[1] - attempts[0], attempts[2] - attempts[1]
+    assert first_wait >= 30
+    assert second_wait > first_wait
+    assert (workdir / "cache" / "listing" / "items" / "busy").read_text() == f"body of {item}"
+
+
 @pytest.mark.parametrize("status", [429, 500, 503])
-def test_a_transient_item_failure_aborts_and_is_retried_next_run(
+def test_a_transient_item_failure_that_outlasts_the_retries_aborts_and_is_retried_next_run(
     workdir: Path, status: int
 ) -> None:
     clock = FakeClock()
@@ -184,6 +204,8 @@ def test_a_transient_item_failure_aborts_and_is_retried_next_run(
 
     with pytest.raises(FetchError, match=str(status)):
         run_fetch(config, transport, clock, [ListingSource()])
+
+    assert 3 <= transport.urls.count(item) <= 6
 
     again = FakeTransport(clock, listing(item))
     run_fetch(config, again, clock, [ListingSource()])
