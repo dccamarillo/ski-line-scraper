@@ -1,0 +1,343 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<kml xmlns="http://www.opengis.net/kml/2.2">
+  <Document>
+    <name>Never Summer Mountains</name>
+    <description/>
+    <Style id="icon-1207-labelson-nodesc">
+      <IconStyle>
+        <scale>1.1</scale>
+        <Icon>
+          <href>https://www.gstatic.com/mapspro/images/stock/1207-fac-parking.png</href>
+        </Icon>
+      </IconStyle>
+      <BalloonStyle>
+        <text><![CDATA[<h3>$[name]</h3>]]></text>
+      </BalloonStyle>
+    </Style>
+    <Style id="icon-1377-labelson-nodesc">
+      <IconStyle>
+        <scale>1.1</scale>
+        <Icon>
+          <href>https://www.gstatic.com/mapspro/images/stock/1377-rec-mountain.png</href>
+        </Icon>
+      </IconStyle>
+      <BalloonStyle>
+        <text><![CDATA[<h3>$[name]</h3>]]></text>
+      </BalloonStyle>
+    </Style>
+    <Style id="icon-503-DB4436-labelson-nodesc">
+      <IconStyle>
+        <color>ff3644db</color>
+        <scale>1.1</scale>
+        <Icon>
+          <href>https://www.gstatic.com/mapspro/images/stock/503-wht-blank_maps.png</href>
+        </Icon>
+        <hotSpot x="16" xunits="pixels" y="32" yunits="insetPixels"/>
+      </IconStyle>
+      <BalloonStyle>
+        <text><![CDATA[<h3>$[name]</h3>]]></text>
+      </BalloonStyle>
+    </Style>
+    <Style id="line-4186F0-2938-nodesc-normal">
+      <LineStyle>
+        <color>fff08641</color>
+        <width>2.938</width>
+      </LineStyle>
+      <BalloonStyle>
+        <text><![CDATA[<h3>$[name]</h3>]]></text>
+      </BalloonStyle>
+    </Style>
+    <Style id="line-4186F0-2938-nodesc-highlight">
+      <LineStyle>
+        <color>fff08641</color>
+        <width>4.407</width>
+      </LineStyle>
+      <BalloonStyle>
+        <text><![CDATA[<h3>$[name]</h3>]]></text>
+      </BalloonStyle>
+    </Style>
+    <StyleMap id="line-4186F0-2938-nodesc">
+      <Pair>
+        <key>normal</key>
+        <styleUrl>#line-4186F0-2938-nodesc-normal</styleUrl>
+      </Pair>
+      <Pair>
+        <key>highlight</key>
+        <styleUrl>#line-4186F0-2938-nodesc-highlight</styleUrl>
+      </Pair>
+    </StyleMap>
+    <Style id="line-4186F0-3131-nodesc-normal">
+      <LineStyle>
+        <color>fff08641</color>
+        <width>3.131</width>
+      </LineStyle>
+      <BalloonStyle>
+        <text><![CDATA[<h3>$[name]</h3>]]></text>
+      </BalloonStyle>
+    </Style>
+    <Style id="line-4186F0-3131-nodesc-highlight">
+      <LineStyle>
+        <color>fff08641</color>
+        <width>4.6965</width>
+      </LineStyle>
+      <BalloonStyle>
+        <text><![CDATA[<h3>$[name]</h3>]]></text>
+      </BalloonStyle>
+    </Style>
+    <StyleMap id="line-4186F0-3131-nodesc">
+      <Pair>
+        <key>normal</key>
+        <styleUrl>#line-4186F0-3131-nodesc-normal</styleUrl>
+      </Pair>
+      <Pair>
+        <key>highlight</key>
+        <styleUrl>#line-4186F0-3131-nodesc-highlight</styleUrl>
+      </Pair>
+    </StyleMap>
+    <Style id="line-4186F0-3325-nodesc-normal">
+      <LineStyle>
+        <color>fff08641</color>
+        <width>3.325</width>
+      </LineStyle>
+      <BalloonStyle>
+        <text><![CDATA[<h3>$[name]</h3>]]></text>
+      </BalloonStyle>
+    </Style>
+    <Style id="line-4186F0-3325-nodesc-highlight">
+      <LineStyle>
+        <color>fff08641</color>
+        <width>4.9875</width>
+      </LineStyle>
+      <BalloonStyle>
+        <text><![CDATA[<h3>$[name]</h3>]]></text>
+      </BalloonStyle>
+    </Style>
+    <StyleMap id="line-4186F0-3325-nodesc">
+      <Pair>
+        <key>normal</key>
+        <styleUrl>#line-4186F0-3325-nodesc-normal</styleUrl>
+      </Pair>
+      <Pair>
+        <key>highlight</key>
+        <styleUrl>#line-4186F0-3325-nodesc-highlight</styleUrl>
+      </Pair>
+    </StyleMap>
+    <Style id="line-4186F0-3519-nodesc-normal">
+      <LineStyle>
+        <color>fff08641</color>
+        <width>3.519</width>
+      </LineStyle>
+      <BalloonStyle>
+        <text><![CDATA[<h3>$[name]</h3>]]></text>
+      </BalloonStyle>
+    </Style>
+    <Style id="line-4186F0-3519-nodesc-highlight">
+      <LineStyle>
+        <color>fff08641</color>
+        <width>5.2785</width>
+      </LineStyle>
+      <BalloonStyle>
+        <text><![CDATA[<h3>$[name]</h3>]]></text>
+      </BalloonStyle>
+    </Style>
+    <StyleMap id="line-4186F0-3519-nodesc">
+      <Pair>
+        <key>normal</key>
+        <styleUrl>#line-4186F0-3519-nodesc-normal</styleUrl>
+      </Pair>
+      <Pair>
+        <key>highlight</key>
+        <styleUrl>#line-4186F0-3519-nodesc-highlight</styleUrl>
+      </Pair>
+    </StyleMap>
+    <Style id="line-4186F0-3713-nodesc-normal">
+      <LineStyle>
+        <color>fff08641</color>
+        <width>3.713</width>
+      </LineStyle>
+      <BalloonStyle>
+        <text><![CDATA[<h3>$[name]</h3>]]></text>
+      </BalloonStyle>
+    </Style>
+    <Style id="line-4186F0-3713-nodesc-highlight">
+      <LineStyle>
+        <color>fff08641</color>
+        <width>5.5695</width>
+      </LineStyle>
+      <BalloonStyle>
+        <text><![CDATA[<h3>$[name]</h3>]]></text>
+      </BalloonStyle>
+    </Style>
+    <StyleMap id="line-4186F0-3713-nodesc">
+      <Pair>
+        <key>normal</key>
+        <styleUrl>#line-4186F0-3713-nodesc-normal</styleUrl>
+      </Pair>
+      <Pair>
+        <key>highlight</key>
+        <styleUrl>#line-4186F0-3713-nodesc-highlight</styleUrl>
+      </Pair>
+    </StyleMap>
+    <Style id="line-DB4436-3131-nodesc-normal">
+      <LineStyle>
+        <color>ff3644db</color>
+        <width>3.131</width>
+      </LineStyle>
+      <BalloonStyle>
+        <text><![CDATA[<h3>$[name]</h3>]]></text>
+      </BalloonStyle>
+    </Style>
+    <Style id="line-DB4436-3131-nodesc-highlight">
+      <LineStyle>
+        <color>ff3644db</color>
+        <width>4.6965</width>
+      </LineStyle>
+      <BalloonStyle>
+        <text><![CDATA[<h3>$[name]</h3>]]></text>
+      </BalloonStyle>
+    </Style>
+    <StyleMap id="line-DB4436-3131-nodesc">
+      <Pair>
+        <key>normal</key>
+        <styleUrl>#line-DB4436-3131-nodesc-normal</styleUrl>
+      </Pair>
+      <Pair>
+        <key>highlight</key>
+        <styleUrl>#line-DB4436-3131-nodesc-highlight</styleUrl>
+      </Pair>
+    </StyleMap>
+    <Style id="line-DB4436-3325-nodesc-normal">
+      <LineStyle>
+        <color>ff3644db</color>
+        <width>3.325</width>
+      </LineStyle>
+      <BalloonStyle>
+        <text><![CDATA[<h3>$[name]</h3>]]></text>
+      </BalloonStyle>
+    </Style>
+    <Style id="line-DB4436-3325-nodesc-highlight">
+      <LineStyle>
+        <color>ff3644db</color>
+        <width>4.9875</width>
+      </LineStyle>
+      <BalloonStyle>
+        <text><![CDATA[<h3>$[name]</h3>]]></text>
+      </BalloonStyle>
+    </Style>
+    <StyleMap id="line-DB4436-3325-nodesc">
+      <Pair>
+        <key>normal</key>
+        <styleUrl>#line-DB4436-3325-nodesc-normal</styleUrl>
+      </Pair>
+      <Pair>
+        <key>highlight</key>
+        <styleUrl>#line-DB4436-3325-nodesc-highlight</styleUrl>
+      </Pair>
+    </StyleMap>
+    <Style id="line-DB4436-3519-nodesc-normal">
+      <LineStyle>
+        <color>ff3644db</color>
+        <width>3.519</width>
+      </LineStyle>
+      <BalloonStyle>
+        <text><![CDATA[<h3>$[name]</h3>]]></text>
+      </BalloonStyle>
+    </Style>
+    <Style id="line-DB4436-3519-nodesc-highlight">
+      <LineStyle>
+        <color>ff3644db</color>
+        <width>5.2785</width>
+      </LineStyle>
+      <BalloonStyle>
+        <text><![CDATA[<h3>$[name]</h3>]]></text>
+      </BalloonStyle>
+    </Style>
+    <StyleMap id="line-DB4436-3519-nodesc">
+      <Pair>
+        <key>normal</key>
+        <styleUrl>#line-DB4436-3519-nodesc-normal</styleUrl>
+      </Pair>
+      <Pair>
+        <key>highlight</key>
+        <styleUrl>#line-DB4436-3519-nodesc-highlight</styleUrl>
+      </Pair>
+    </StyleMap>
+    <Folder>
+      <name>Untitled layer</name>
+      <Placemark>
+        <name>1 - Three Sisters</name>
+        <styleUrl>#line-4186F0-3325-nodesc</styleUrl>
+        <LineString>
+          <tessellate>1</tessellate>
+          <coordinates>
+            -105.8933061,40.4872687,0
+            -105.8929628,40.4873013,0
+            -105.8927697,40.4873013,0
+            -105.8924371,40.487338,0
+            -105.8915198,40.4873176,0
+          </coordinates>
+        </LineString>
+      </Placemark>
+      <Placemark>
+        <name>2 - Grand Central Couloir</name>
+        <styleUrl>#line-4186F0-3325-nodesc</styleUrl>
+        <LineString>
+          <tessellate>1</tessellate>
+          <coordinates>
+            -105.8938104,40.484584,0
+            -105.8932793,40.4845759,0
+            -105.8925283,40.484584,0
+            -105.8918095,40.4846085,0
+            -105.8907473,40.4846493,0
+          </coordinates>
+        </LineString>
+      </Placemark>
+      <Placemark>
+        <name>3 - Nokhouloir</name>
+        <styleUrl>#line-4186F0-3131-nodesc</styleUrl>
+        <LineString>
+          <tessellate>1</tessellate>
+          <coordinates>
+            -105.8934563,40.4834375,0
+            -105.8928233,40.4838455,0
+            -105.892244,40.4840251,0
+            -105.890801,40.4844045,0
+          </coordinates>
+        </LineString>
+      </Placemark>
+      <Placemark>
+        <name>1 - South Face</name>
+        <styleUrl>#line-4186F0-3325-nodesc</styleUrl>
+        <LineString>
+          <tessellate>1</tessellate>
+          <coordinates>
+            -105.8983326,40.4268262,0
+            -105.8923244,40.4236246,0
+          </coordinates>
+        </LineString>
+      </Placemark>
+      <Placemark>
+        <name>1 Lake Agnes Bowl</name>
+        <styleUrl>#line-4186F0-3325-nodesc</styleUrl>
+        <LineString>
+          <tessellate>1</tessellate>
+          <coordinates>
+            -105.9022808,40.4702941,0
+            -105.9026241,40.4735588,0
+          </coordinates>
+        </LineString>
+      </Placemark>
+      <Placemark>
+        <name>2 - X Couloirs</name>
+        <styleUrl>#line-4186F0-3519-nodesc</styleUrl>
+        <LineString>
+          <tessellate>1</tessellate>
+          <coordinates>
+            -105.9048128,40.4711756,0
+            -105.9034395,40.4728732,0
+          </coordinates>
+        </LineString>
+      </Placemark>
+    </Folder>
+  </Document>
+</kml>

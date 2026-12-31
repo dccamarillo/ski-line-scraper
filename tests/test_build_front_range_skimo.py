@@ -318,3 +318,187 @@ def test_peak_pages_and_my_maps_that_failed_to_download_are_absent_and_reported(
         "  - pages/toll.html not downloaded: HTTP 404 for toll"
         " (`ski-lines fetch --refresh front-range-skimo` retries it)\n"
     )
+
+
+# A second fixture cache, for the route-text formats peak pages use beyond the three above:
+# trimmed real pages (apache, audubon, radiobeacon, coon-hill, neva, dry-gulch,
+# berthoud-pass-hells-half-acre-and-east-side, nokhu-crags, mount-mahler, howard-mountain),
+# an empty CalTopo map, and three trimmed My Maps: Dry Gulch (linked from dry-gulch), Clear
+# Creek North (from coon-hill; its "1 - Northeast Face" is another peak's) and Never Summer
+# (from nokhu-crags, mount-mahler and howard-mountain).
+FORMATS_CACHE = Path(__file__).resolve().parent / "fixtures" / "frsm-route-formats"
+
+
+@pytest.fixture
+def formats_workdir(tmp_path: Path) -> Path:
+    write_test_config(tmp_path)
+    shutil.copytree(FORMATS_CACHE / "front-range-skimo", tmp_path / "cache" / "front-range-skimo")
+    return tmp_path
+
+
+def unmatched_route_text(report: str, page: str) -> dict[str, str]:
+    """The report's unmatched route text on `page`: route id -> route name."""
+    result = {}
+    for line in report.splitlines():
+        if line.startswith("  - unmatched route text: ") and f"[{page}#" in line:
+            name, route_id = line.removeprefix("  - unmatched route text: ").rsplit(" [", 1)
+            result[route_id.removesuffix("]")] = name
+    return result
+
+
+def test_bold_headings_with_a_route_prefix_are_routes_but_prose_about_routes_is_not(
+    formats_workdir: Path,
+) -> None:
+    report = build(formats_workdir)
+
+    # "Routes 1 and 2 have a shared approach to the tarn at 11,440'" is shared text.
+    assert unmatched_route_text(report, "apache") == {
+        "apache#1": "Apache Couloir",
+        "apache#2": "Queens Way",
+    }
+    # So is "Routes 1-5 have a shared approach to Blue Lake".
+    audubon = unmatched_route_text(report, "audubon")
+    assert audubon["audubon#1"] == "Crooked Couloir"
+    assert audubon["audubon#2"] == "South Face"
+    assert not any("shared approach" in name for name in audubon.values())
+
+
+def test_plain_paragraphs_of_just_a_number_and_a_name_are_route_headings(
+    formats_workdir: Path,
+) -> None:
+    report = build(formats_workdir)
+
+    assert unmatched_route_text(report, "radiobeacon") == {
+        "radiobeacon#1": "East Face and North Chutes",
+        "radiobeacon#2": "North Face",
+        "radiobeacon#3": "Northeast Couloir",
+        "radiobeacon#4": "Forest Lake Couloir",
+        "radiobeacon#5": "Double Fall Line Couloir",
+        "radiobeacon#6": "Forest Lake Bowl South",
+    }
+    # Coon Hill's route, on the Clear Creek North My Maps, gets its stats and paragraphs.
+    southeast_face = descriptions(formats_workdir)["1 - Southeast Face"]
+    assert southeast_face.startswith("1 – Southeast Face\nRating: I D5, D8\nSeason: Spring\n")
+    assert "\n\nThe Southeast Face of Coon Hill is one of the most accessible" in southeast_face
+    assert southeast_face.endswith("\n\nhttps://www.frontrangeskimo.com/coon-hill")
+
+
+BERTHOUD = "berthoud-pass-hells-half-acre-and-east-side"
+
+
+def test_single_paragraph_routes_are_named_up_to_their_rating_or_the_next_dash(
+    formats_workdir: Path,
+) -> None:
+    report = build(formats_workdir)
+
+    # "1 – Northeast Slopes (II D6) – These slopes are ..."
+    assert unmatched_route_text(report, "neva") == {
+        "neva#1": "Northeast Slopes",
+        "neva#2": "Juliet",
+        "neva#3": "Desdemona",
+        "neva#4": "Phoebe",
+    }
+    # "8 - North Chute - North Chute is ...", "10 - Hanging Meadow –Just past ...".
+    berthoud = unmatched_route_text(report, BERTHOUD)
+    assert berthoud[f"{BERTHOUD}#8"] == "North Chute"
+    assert berthoud[f"{BERTHOUD}#10"] == "Hanging Meadow"
+    assert berthoud[f"{BERTHOUD}#17"] == "Bell Trail/Dunn’s Run"
+    assert {f"{BERTHOUD}#{n}" for n in range(8, 19)} <= berthoud.keys()
+    assert unmatched_route_text(report, "dry-gulch") == {
+        "dry-gulch#1": "The Boulevard",
+        "dry-gulch#2": "Pat’s Knob",
+        "dry-gulch#3": "140 Acre",
+        "dry-gulch#4": "The Tubes",
+        "dry-gulch#5": "130 Acre",
+    }
+
+
+def test_a_single_paragraph_route_has_the_whole_paragraph_then_the_shared_text(
+    formats_workdir: Path,
+) -> None:
+    # Dry Gulch's My Maps marks its routes with pins, which an override can match.
+    boulevard_pin = "mymaps/z-zgjPfmW6Do.kdq3Znj-xf3Q/the-boulevard-1e653969"
+    write_test_config(
+        formats_workdir, f'[front-range-skimo.match]\n"{boulevard_pin}" = "dry-gulch#1"\n'
+    )
+
+    build(formats_workdir)
+
+    boulevard = descriptions(formats_workdir)["The Boulevard"]
+    assert boulevard.startswith(
+        "1 - The Boulevard – This is the large gladed tree terrain on the southeast flank of"
+        " Mt Trelease.\n\nDry Gulch and Mount Trelease\nSeason: Winter\n"
+    )
+    assert boulevard.endswith("\n\nhttps://www.frontrangeskimo.com/dry-gulch")
+
+
+def test_group_headings_without_routes_of_their_own_give_one_route_per_number(
+    formats_workdir: Path,
+) -> None:
+    three_sisters = "mymaps/1sAzEWpZ16VuCI2R7O0w_GRF_9BY/1-three-sisters-58cd6b07"
+    write_test_config(
+        formats_workdir, f'[front-range-skimo.match]\n"{three_sisters}" = "nokhu-crags#1B"\n'
+    )
+
+    report = build(formats_workdir)
+
+    # "Routes 3, 4, 5 - The Autobon Couloirs", "Routes 6, 7 - Mount Audubon East Cirque".
+    assert unmatched_route_text(report, "audubon") == {
+        "audubon#1": "Crooked Couloir",
+        "audubon#2": "South Face",
+        "audubon#3": "The Autobon Couloirs",
+        "audubon#4": "The Autobon Couloirs",
+        "audubon#5": "The Autobon Couloirs",
+        "audubon#6": "Mount Audubon East Cirque",
+        "audubon#7": "Mount Audubon East Cirque",
+    }
+    # "5,6,7 - High Trail Cliffs (The Fingers, The Knuckle, The Choke) – These chutes ..."
+    berthoud = unmatched_route_text(report, BERTHOUD)
+    assert {berthoud[f"{BERTHOUD}#{n}"] for n in (5, 6, 7)} == {"High Trail Cliffs"}
+    # "1A, 1B, 1C – Three Sisters": each gets the group's text, then the shared approach.
+    nokhu = unmatched_route_text(report, "nokhu-crags")
+    assert nokhu["nokhu-crags#1A"] == nokhu["nokhu-crags#1C"] == "Three Sisters"
+    sisters = descriptions(formats_workdir)["1 - Three Sisters"]
+    assert sisters.startswith("1A, 1B, 1C – Three Sisters\nRating: II D8 – D12\n")
+    assert "\n\nShared Approach to 11,400’ below the East Face\n\nAll of the routes" in sisters
+    assert "Grand Central Couloir & Nokhouloir" not in sisters
+
+
+def test_shapes_on_a_my_maps_linked_from_several_pages_match_a_route_on_any_of_them(
+    formats_workdir: Path,
+) -> None:
+    report = build(formats_workdir)
+
+    # The Never Summer My Maps is linked from nokhu-crags, mount-mahler and howard-mountain,
+    # and its titles don't name the peak.
+    found = descriptions(formats_workdir)
+    assert found["2 - X Couloirs"].startswith("2 – X Couloirs\nRating: II* D11 – D12\n")
+    assert found["2 - X Couloirs"].endswith("\n\nhttps://www.frontrangeskimo.com/mount-mahler")
+    assert found["1 Lake Agnes Bowl"].startswith("1 – Lake Agnes Bowl\n")
+    assert found["1 - South Face"].startswith("1 - South Face\nRating: III D8\n")
+    assert found["1 - South Face"].endswith("\n\nhttps://www.frontrangeskimo.com/howard-mountain")
+    # "2, 3, 4 – Grand Central Couloir & Nokhouloir": the shape's number picks the route.
+    grand_central = found["2 - Grand Central Couloir"]
+    assert grand_central.startswith("2, 3, 4 – Grand Central Couloir & Nokhouloir\n")
+    assert grand_central.endswith("\n\nhttps://www.frontrangeskimo.com/nokhu-crags")
+    assert found["3 - Nokhouloir"].startswith("2, 3, 4 – Grand Central Couloir & Nokhouloir\n")
+    assert unmatched_route_text(report, "nokhu-crags").keys() == {
+        "nokhu-crags#1A",
+        "nokhu-crags#1B",
+        "nokhu-crags#1C",
+        "nokhu-crags#4",
+    }
+    # A leading number must equal the route's: route 1A-1C are not route 1.
+    assert found["1 - Three Sisters"] == ""
+    assert unmatched_route_text(report, "mount-mahler") == {"mount-mahler#3": "Y Couloirs"}
+
+
+def test_names_differing_by_a_direction_are_not_typos_of_each_other(
+    formats_workdir: Path,
+) -> None:
+    build(formats_workdir)
+
+    # "Northeast Face" is as close to "Southeast Face" as a typo, but another face.
+    found = descriptions(formats_workdir)
+    assert found["1 - Northeast Face"] == ""
+    assert found["1 - Southeast Face"].startswith("1 – Southeast Face\n")

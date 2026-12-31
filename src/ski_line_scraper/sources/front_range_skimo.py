@@ -304,12 +304,12 @@ def match_routes(
 ) -> RouteMatches:
     """Match each Descent to a route on its own peak; `overrides` win for any shape.
 
-    A shape's candidates are the routes on the pages linking to its map. On a My Maps map
-    linked from one page only, the route name alone must agree (a leading route number, as
-    in "3 - Diamond", must equal the route's). On the shared CalTopo map, or a map linked
-    from several pages, a page is a candidate only if the shape's title or CalTopo folder
-    names its peak ("Mount Toll Southeast Face"), so generic names such as "South Chute"
-    never match another peak's route. The best-scoring route wins; a tie is no match.
+    A shape's candidates are the routes on the pages linking to its map. On a My Maps map,
+    the route name alone must agree, with the routes of every page linking to the map (a
+    leading route number, as in "3 - Diamond", must equal the route's). On the shared
+    CalTopo map, a page is a candidate only if the shape's title or CalTopo folder names
+    its peak ("Mount Toll Southeast Face"), so generic names such as "South Chute" never
+    match another peak's route. The best-scoring route wins; a tie is no match.
 
     `overrides` maps a shape key to a route id (``<page slug>#<number>``) to force that
     match, or to None to force no match (the shape is then not reported as unmatched).
@@ -353,15 +353,14 @@ def match_routes(
 def _best_route(drawn_shape: DrawnShape) -> RouteText | None:
     number, name = shape_number_and_name(drawn_shape.shape.title)
     context = set(words(drawn_shape.shape.title)) | set(words(drawn_shape.folder or ""))
-    shared = drawn_shape.shared_map or len(drawn_shape.pages) > 1
     scored: list[tuple[float, RouteText]] = []
     for page in drawn_shape.pages:
         peak = peak_words(page.peak)
-        if shared and not (peak and peak <= context):
+        if drawn_shape.shared_map and not (peak and peak <= context):
             continue
         shape_name = [w for w in words(name) if w not in peak | {"mount"}]
         for route in page.routes:
-            if number is not None and number != route.number:
+            if number is not None and number.lower() != route.number.lower():
                 continue
             route_name = [w for w in words(route.name) if w not in peak | {"mount"}]
             if (score := name_score(shape_name, route_name)) > 0:

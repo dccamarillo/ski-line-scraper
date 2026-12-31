@@ -1,10 +1,16 @@
 """Front Range Skimo route text: the "+ ROUTES" section of a peak page, and name scoring.
 
 A peak page's "+ ROUTES" section (the h2 up to the next h2) is a run of bold headings,
-"Key: value" lists and paragraphs. A bold heading starting with one number is a route
-("1 – Southeast Face", "2- North Face Moderate (I D8)"); one starting with several numbers
-("1, 2, 3, 4 – North Face") heads text shared by those routes; other bold headings
-("Shared approach to the bowl") are just part of the text around them. The stats list
+"Key: value" lists and paragraphs. A bold heading starting with one number, or with
+"Route" and a number and a dash, is a route ("1 – Southeast Face", "2- North Face Moderate
+(I D8)", "Route 1 - Apache Couloir"); one with several numbers ("1, 2, 3, 4 – North Face",
+"Routes 3, 4, 5 - The Autobon Couloirs") heads text shared by those routes, and stands
+for any of them with no heading of their own. Other bold headings ("Shared approach to
+the bowl", "Routes 1 and 2 have a shared approach") are just part of the text around them.
+Some pages use plain paragraphs instead: a number, a dash and a short name ("1 - North
+Face"), or a whole route in one paragraph ("1 – Northeast Slopes (II D6) – These
+slopes...", "5,6,7 - High Trail Cliffs (...) - ..."). A route's name runs up to its rating
+in brackets or the next spaced dash. The stats list
 (Rating, Season, Exposure, Vertical, Approach Elevations, Approach Distance) varies:
 some pages put the rating in the heading and have no Rating line.
 
@@ -13,7 +19,8 @@ heading naming its number, then any text before the first numbered heading (usua
 shared approach).
 
 Route identity: ``<page slug>#<route number>``, e.g. ``toll#1`` or ``mount-mahler#3``,
-the number as written in the heading. A page repeating a number gets "-2", "-3", ...
+the number as written in the heading ("nokhu-crags#1A"). A page repeating a number gets
+"-2", "-3", ...
 """
 
 import re
@@ -23,11 +30,22 @@ from difflib import SequenceMatcher
 from html.parser import HTMLParser
 
 _ROUTES_H2 = re.compile(r"\+\s*routes?\b", re.IGNORECASE)
-_NUMBERED = re.compile(
-    r"(?P<nums>\d+[a-z]?(?![A-Za-z])(?:\s*(?:,|&|and)\s*\d+[a-z]?(?![A-Za-z]))*)"
-    r"\s*[-–—.:)]*\s*(?P<name>.*[A-Za-z].*)"
+_NUMS = r"(?P<nums>\d+[A-Za-z]?(?![A-Za-z])(?:\s*(?:,|&|and)\s*\d+[A-Za-z]?(?![A-Za-z]))*)"
+_NUMBERED = re.compile(_NUMS + r"\s*[-–—.:)]*\s*(?P<name>.*[A-Za-z].*)")
+# "Route 1 - Apache Couloir", "Routes 2, 3 - South Slopes"; the dash is required, so
+# "Routes 1 and 2 have a shared approach" and "Routes 1-5 have ..." are not routes.
+_ROUTE_PREFIXED = re.compile(
+    r"(?i:routes?)\s+" + _NUMS + r"\s*[-–—:](?!\d)\s*(?P<name>.*[A-Za-z].*)"
 )
-_RATING_SUFFIX = re.compile(r"\s*\([^)]*\)\s*$")
+# A plain paragraph starting with a number, a dash and a short name, either alone
+# ("1 - East Face and North Chutes") or followed by a rating in brackets and/or a spaced
+# dash or colon, then the description ("1 – Northeast Slopes (II D6) – These slopes...").
+_PLAIN_NUMBERED = re.compile(
+    _NUMS + r"\s*[-–—]\s*(?P<name>[A-Z0-9][^().:–—]{0,59}?)"
+    r"(?:\s*\([^)]*\)\s*[-–—:]?\s*\S.*|(?:\s+[-–—]|:\s)\s*\S.*)?"
+)
+# Where a route name ends: at a rating in brackets, or at a spaced dash.
+_NAME_END = re.compile(r"\s*\(|\s+[-–—]")
 _ELEVATION_SUFFIX = re.compile(r",?\s*[\d,]+\s*['’]?\s*$")
 # Words that say nothing about which peak a name is on.
 _PEAK_WORDS = frozenset({"mount", "peak", "mountain", "the"})
@@ -110,30 +128,40 @@ class _Block:
 
 def _routes(slug: str, url: str, blocks: list[_Block]) -> list[RouteText]:
     preamble: list[_Block] = []
-    groups: list[tuple[set[str], list[_Block]]] = []
-    routes: list[tuple[str, str, list[_Block]]] = []
+    # Route and group headings in page order: their numbers, name and blocks.
+    headed: list[tuple[list[str], str, list[_Block]]] = []
     current = preamble
     for block in blocks:
-        m = _NUMBERED.fullmatch(block.text) if block.heading else None
+        m = _heading(block)
         if m is None:
             current.append(block)
             continue
-        numbers = re.findall(r"\d+[a-z]?", m["nums"])
         current = [block]
-        if len(numbers) > 1:
-            groups.append((set(numbers), current))
-        else:
-            routes.append((numbers[0], _RATING_SUFFIX.sub("", m["name"]).strip(), current))
+        name = _NAME_END.split(m["name"], 1)[0].strip()
+        headed.append((re.findall(r"\d+[A-Za-z]?", m["nums"]), name, current))
+    own_routes = {numbers[0] for numbers, _, _ in headed if len(numbers) == 1}
 
     result = []
     seen: dict[str, int] = {}
-    for number, name, own in routes:
-        parts = [own] + [g for numbers, g in groups if number in numbers] + [preamble]
-        text = "\n\n".join(_format(p) for p in parts if p)
-        seen[number] = seen.get(number, 0) + 1
-        unique = number if seen[number] == 1 else f"{number}-{seen[number]}"
-        result.append(RouteText(slug, url, unique, name, text))
+    for numbers, name, own in headed:
+        # A group heading stands for the routes it numbers that have no heading of their own.
+        mine = numbers if len(numbers) == 1 else [n for n in numbers if n not in own_routes]
+        for number in mine:
+            groups = [g for ns, _, g in headed if len(ns) > 1 and number in ns and g is not own]
+            text = "\n\n".join(_format(p) for p in [own, *groups, preamble] if p)
+            seen[number] = seen.get(number, 0) + 1
+            unique = number if seen[number] == 1 else f"{number}-{seen[number]}"
+            result.append(RouteText(slug, url, unique, name, text))
     return result
+
+
+def _heading(block: _Block) -> re.Match[str] | None:
+    """The numbers and name of a block heading a route or a group of routes, if it does."""
+    if block.item:
+        return None
+    if not block.heading:
+        return _PLAIN_NUMBERED.fullmatch(block.text)
+    return _NUMBERED.fullmatch(block.text) or _ROUTE_PREFIXED.fullmatch(block.text)
 
 
 def _format(blocks: list[_Block]) -> str:
@@ -238,7 +266,9 @@ def name_score(shape_name: list[str], route_name: list[str]) -> float:
     Equal names score 1; a name contained in the other scores 0.5-1 by their relative
     length, provided the shorter one has a word beyond directions and feature types
     ("Diamond" in "Diamond Couloir", but not "North Face" in "North Face Steep"); names
-    differing only by typos score their similarity if that is at least 0.85.
+    differing only by typos score their similarity if that is at least 0.85, but two
+    different directions or feature types are not a typo ("Northeast Face" is not
+    "Southeast Face").
     """
     a, b = set(shape_name), set(route_name)
     if not a or not b:
@@ -248,5 +278,10 @@ def name_score(shape_name: list[str], route_name: list[str]) -> float:
     small, large = (a, b) if len(a) <= len(b) else (b, a)
     if small <= large and small - _GENERIC:
         return 0.5 + 0.5 * len(small) / len(large)
+    if len(shape_name) == len(route_name) and any(
+        x != y and x in _GENERIC and y in _GENERIC
+        for x, y in zip(shape_name, route_name, strict=True)
+    ):
+        return 0.0
     ratio = SequenceMatcher(None, " ".join(shape_name), " ".join(route_name)).ratio()
     return ratio if ratio >= _FUZZY else 0.0
