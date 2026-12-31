@@ -361,6 +361,17 @@
           </coordinates>
         </LineString>
       </Placemark>
+      <Placemark>
+        <name>1 - Northeast Face</name>
+        <styleUrl>#line-4186F0-2938-nodesc</styleUrl>
+        <LineString>
+          <tessellate>1</tessellate>
+          <coordinates>
+            -105.8226728,39.7207217,0
+            -105.8131456,39.7235274,0
+          </coordinates>
+        </LineString>
+      </Placemark>
     </Folder>
   </Document>
 </kml>

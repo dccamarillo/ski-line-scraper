@@ -266,7 +266,9 @@ def name_score(shape_name: list[str], route_name: list[str]) -> float:
     Equal names score 1; a name contained in the other scores 0.5-1 by their relative
     length, provided the shorter one has a word beyond directions and feature types
     ("Diamond" in "Diamond Couloir", but not "North Face" in "North Face Steep"); names
-    differing only by typos score their similarity if that is at least 0.85.
+    differing only by typos score their similarity if that is at least 0.85, but two
+    different directions or feature types are not a typo ("Northeast Face" is not
+    "Southeast Face").
     """
     a, b = set(shape_name), set(route_name)
     if not a or not b:
@@ -276,5 +278,10 @@ def name_score(shape_name: list[str], route_name: list[str]) -> float:
     small, large = (a, b) if len(a) <= len(b) else (b, a)
     if small <= large and small - _GENERIC:
         return 0.5 + 0.5 * len(small) / len(large)
+    if len(shape_name) == len(route_name) and any(
+        x != y and x in _GENERIC and y in _GENERIC
+        for x, y in zip(shape_name, route_name, strict=True)
+    ):
+        return 0.0
     ratio = SequenceMatcher(None, " ".join(shape_name), " ".join(route_name)).ratio()
     return ratio if ratio >= _FUZZY else 0.0

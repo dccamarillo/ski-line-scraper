@@ -324,8 +324,8 @@ def test_peak_pages_and_my_maps_that_failed_to_download_are_absent_and_reported(
 # trimmed real pages (apache, audubon, radiobeacon, coon-hill, neva, dry-gulch,
 # berthoud-pass-hells-half-acre-and-east-side, nokhu-crags, mount-mahler, howard-mountain),
 # an empty CalTopo map, and three trimmed My Maps: Dry Gulch (linked from dry-gulch), Clear
-# Creek North (from coon-hill) and Never Summer (from nokhu-crags, mount-mahler and
-# howard-mountain).
+# Creek North (from coon-hill; its "1 - Northeast Face" is another peak's) and Never Summer
+# (from nokhu-crags, mount-mahler and howard-mountain).
 FORMATS_CACHE = Path(__file__).resolve().parent / "fixtures" / "frsm-route-formats"
 
 
@@ -491,3 +491,14 @@ def test_shapes_on_a_my_maps_linked_from_several_pages_match_a_route_on_any_of_t
     # A leading number must equal the route's: route 1A-1C are not route 1.
     assert found["1 - Three Sisters"] == ""
     assert unmatched_route_text(report, "mount-mahler") == {"mount-mahler#3": "Y Couloirs"}
+
+
+def test_names_differing_by_a_direction_are_not_typos_of_each_other(
+    formats_workdir: Path,
+) -> None:
+    build(formats_workdir)
+
+    # "Northeast Face" is as close to "Southeast Face" as a typo, but another face.
+    found = descriptions(formats_workdir)
+    assert found["1 - Northeast Face"] == ""
+    assert found["1 - Southeast Face"].startswith("1 – Southeast Face\n")
