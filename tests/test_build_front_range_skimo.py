@@ -318,3 +318,46 @@ def test_peak_pages_and_my_maps_that_failed_to_download_are_absent_and_reported(
         "  - pages/toll.html not downloaded: HTTP 404 for toll"
         " (`ski-lines fetch --refresh front-range-skimo` retries it)\n"
     )
+
+
+# A second fixture cache, for the route-text formats peak pages use beyond the three above:
+# trimmed real pages (apache, audubon, radiobeacon, coon-hill, neva, dry-gulch,
+# berthoud-pass-hells-half-acre-and-east-side, nokhu-crags, mount-mahler, howard-mountain),
+# an empty CalTopo map, and three trimmed My Maps: Dry Gulch (linked from dry-gulch), Clear
+# Creek North (from coon-hill) and Never Summer (from nokhu-crags, mount-mahler and
+# howard-mountain).
+FORMATS_CACHE = Path(__file__).resolve().parent / "fixtures" / "frsm-route-formats"
+
+
+@pytest.fixture
+def formats_workdir(tmp_path: Path) -> Path:
+    write_test_config(tmp_path)
+    shutil.copytree(FORMATS_CACHE / "front-range-skimo", tmp_path / "cache" / "front-range-skimo")
+    return tmp_path
+
+
+def unmatched_route_text(report: str, page: str) -> dict[str, str]:
+    """The report's unmatched route text on `page`: route id -> route name."""
+    result = {}
+    for line in report.splitlines():
+        if line.startswith("  - unmatched route text: ") and f"[{page}#" in line:
+            name, route_id = line.removeprefix("  - unmatched route text: ").rsplit(" [", 1)
+            result[route_id.removesuffix("]")] = name
+    return result
+
+
+def test_bold_headings_with_a_route_prefix_are_routes_but_prose_about_routes_is_not(
+    formats_workdir: Path,
+) -> None:
+    report = build(formats_workdir)
+
+    # "Routes 1 and 2 have a shared approach to the tarn at 11,440'" is shared text.
+    assert unmatched_route_text(report, "apache") == {
+        "apache#1": "Apache Couloir",
+        "apache#2": "Queens Way",
+    }
+    # So is "Routes 1-5 have a shared approach to Blue Lake".
+    audubon = unmatched_route_text(report, "audubon")
+    assert audubon["audubon#1"] == "Crooked Couloir"
+    assert audubon["audubon#2"] == "South Face"
+    assert not any("shared approach" in name for name in audubon.values())

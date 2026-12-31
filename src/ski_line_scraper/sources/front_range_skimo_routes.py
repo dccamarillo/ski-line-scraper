@@ -23,9 +23,12 @@ from difflib import SequenceMatcher
 from html.parser import HTMLParser
 
 _ROUTES_H2 = re.compile(r"\+\s*routes?\b", re.IGNORECASE)
-_NUMBERED = re.compile(
-    r"(?P<nums>\d+[a-z]?(?![A-Za-z])(?:\s*(?:,|&|and)\s*\d+[a-z]?(?![A-Za-z]))*)"
-    r"\s*[-–—.:)]*\s*(?P<name>.*[A-Za-z].*)"
+_NUMS = r"(?P<nums>\d+[a-z]?(?![A-Za-z])(?:\s*(?:,|&|and)\s*\d+[a-z]?(?![A-Za-z]))*)"
+_NUMBERED = re.compile(_NUMS + r"\s*[-–—.:)]*\s*(?P<name>.*[A-Za-z].*)")
+# "Route 1 - Apache Couloir", "Routes 2, 3 - South Slopes"; the dash is required, so
+# "Routes 1 and 2 have a shared approach" and "Routes 1-5 have ..." are not routes.
+_ROUTE_PREFIXED = re.compile(
+    r"(?i:routes?)\s+" + _NUMS + r"\s*[-–—:](?!\d)\s*(?P<name>.*[A-Za-z].*)"
 )
 _RATING_SUFFIX = re.compile(r"\s*\([^)]*\)\s*$")
 _ELEVATION_SUFFIX = re.compile(r",?\s*[\d,]+\s*['’]?\s*$")
@@ -114,7 +117,7 @@ def _routes(slug: str, url: str, blocks: list[_Block]) -> list[RouteText]:
     routes: list[tuple[str, str, list[_Block]]] = []
     current = preamble
     for block in blocks:
-        m = _NUMBERED.fullmatch(block.text) if block.heading else None
+        m = _heading(block)
         if m is None:
             current.append(block)
             continue
@@ -134,6 +137,13 @@ def _routes(slug: str, url: str, blocks: list[_Block]) -> list[RouteText]:
         unique = number if seen[number] == 1 else f"{number}-{seen[number]}"
         result.append(RouteText(slug, url, unique, name, text))
     return result
+
+
+def _heading(block: _Block) -> re.Match[str] | None:
+    """The numbers and name of a block heading a route or a group of routes, if it does."""
+    if not block.heading:
+        return None
+    return _NUMBERED.fullmatch(block.text) or _ROUTE_PREFIXED.fullmatch(block.text)
 
 
 def _format(blocks: list[_Block]) -> str:
