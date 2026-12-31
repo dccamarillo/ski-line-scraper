@@ -30,9 +30,15 @@ _NUMBERED = re.compile(_NUMS + r"\s*[-–—.:)]*\s*(?P<name>.*[A-Za-z].*)")
 _ROUTE_PREFIXED = re.compile(
     r"(?i:routes?)\s+" + _NUMS + r"\s*[-–—:](?!\d)\s*(?P<name>.*[A-Za-z].*)"
 )
-# A plain paragraph that is just a number and a short name: "1 - East Face and North Chutes".
-_PLAIN_NUMBERED = re.compile(_NUMS + r"\s*[-–—]\s*(?P<name>[A-Z0-9][^.–—]{0,59})")
-_RATING_SUFFIX = re.compile(r"\s*\([^)]*\)\s*$")
+# A plain paragraph starting with a number, a dash and a short name, either alone
+# ("1 - East Face and North Chutes") or followed by a rating in brackets and/or a spaced
+# dash or colon, then the description ("1 – Northeast Slopes (II D6) – These slopes...").
+_PLAIN_NUMBERED = re.compile(
+    _NUMS + r"\s*[-–—]\s*(?P<name>[A-Z0-9][^().:–—]{0,59}?)"
+    r"(?:\s*\([^)]*\)\s*[-–—:]?\s*\S.*|(?:\s+[-–—]|:\s)\s*\S.*)?"
+)
+# Where a route name ends: at a rating in brackets, or at a spaced dash.
+_NAME_END = re.compile(r"\s*\(|\s+[-–—]")
 _ELEVATION_SUFFIX = re.compile(r",?\s*[\d,]+\s*['’]?\s*$")
 # Words that say nothing about which peak a name is on.
 _PEAK_WORDS = frozenset({"mount", "peak", "mountain", "the"})
@@ -128,7 +134,7 @@ def _routes(slug: str, url: str, blocks: list[_Block]) -> list[RouteText]:
         if len(numbers) > 1:
             groups.append((set(numbers), current))
         else:
-            routes.append((numbers[0], _RATING_SUFFIX.sub("", m["name"]).strip(), current))
+            routes.append((numbers[0], _NAME_END.split(m["name"], 1)[0].strip(), current))
 
     result = []
     seen: dict[str, int] = {}

@@ -381,3 +381,52 @@ def test_plain_paragraphs_of_just_a_number_and_a_name_are_route_headings(
     assert southeast_face.startswith("1 – Southeast Face\nRating: I D5, D8\nSeason: Spring\n")
     assert "\n\nThe Southeast Face of Coon Hill is one of the most accessible" in southeast_face
     assert southeast_face.endswith("\n\nhttps://www.frontrangeskimo.com/coon-hill")
+
+
+BERTHOUD = "berthoud-pass-hells-half-acre-and-east-side"
+
+
+def test_single_paragraph_routes_are_named_up_to_their_rating_or_the_next_dash(
+    formats_workdir: Path,
+) -> None:
+    report = build(formats_workdir)
+
+    # "1 – Northeast Slopes (II D6) – These slopes are ..."
+    assert unmatched_route_text(report, "neva") == {
+        "neva#1": "Northeast Slopes",
+        "neva#2": "Juliet",
+        "neva#3": "Desdemona",
+        "neva#4": "Phoebe",
+    }
+    # "8 - North Chute - North Chute is ...", "10 - Hanging Meadow –Just past ...".
+    berthoud = unmatched_route_text(report, BERTHOUD)
+    assert berthoud[f"{BERTHOUD}#8"] == "North Chute"
+    assert berthoud[f"{BERTHOUD}#10"] == "Hanging Meadow"
+    assert berthoud[f"{BERTHOUD}#17"] == "Bell Trail/Dunn’s Run"
+    assert {f"{BERTHOUD}#{n}" for n in range(8, 19)} <= berthoud.keys()
+    assert unmatched_route_text(report, "dry-gulch") == {
+        "dry-gulch#1": "The Boulevard",
+        "dry-gulch#2": "Pat’s Knob",
+        "dry-gulch#3": "140 Acre",
+        "dry-gulch#4": "The Tubes",
+        "dry-gulch#5": "130 Acre",
+    }
+
+
+def test_a_single_paragraph_route_has_the_whole_paragraph_then_the_shared_text(
+    formats_workdir: Path,
+) -> None:
+    # Dry Gulch's My Maps marks its routes with pins, which an override can match.
+    boulevard_pin = "mymaps/z-zgjPfmW6Do.kdq3Znj-xf3Q/the-boulevard-1e653969"
+    write_test_config(
+        formats_workdir, f'[front-range-skimo.match]\n"{boulevard_pin}" = "dry-gulch#1"\n'
+    )
+
+    build(formats_workdir)
+
+    boulevard = descriptions(formats_workdir)["The Boulevard"]
+    assert boulevard.startswith(
+        "1 - The Boulevard – This is the large gladed tree terrain on the southeast flank of"
+        " Mt Trelease.\n\nDry Gulch and Mount Trelease\nSeason: Winter\n"
+    )
+    assert boulevard.endswith("\n\nhttps://www.frontrangeskimo.com/dry-gulch")
