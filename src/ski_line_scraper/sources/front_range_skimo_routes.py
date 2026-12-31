@@ -1,10 +1,16 @@
 """Front Range Skimo route text: the "+ ROUTES" section of a peak page, and name scoring.
 
 A peak page's "+ ROUTES" section (the h2 up to the next h2) is a run of bold headings,
-"Key: value" lists and paragraphs. A bold heading starting with one number is a route
-("1 – Southeast Face", "2- North Face Moderate (I D8)"); one starting with several numbers
-("1, 2, 3, 4 – North Face") heads text shared by those routes; other bold headings
-("Shared approach to the bowl") are just part of the text around them. The stats list
+"Key: value" lists and paragraphs. A bold heading starting with one number, or with
+"Route" and a number and a dash, is a route ("1 – Southeast Face", "2- North Face Moderate
+(I D8)", "Route 1 - Apache Couloir"); one with several numbers ("1, 2, 3, 4 – North Face",
+"Routes 3, 4, 5 - The Autobon Couloirs") heads text shared by those routes, and stands
+for any of them with no heading of their own. Other bold headings ("Shared approach to
+the bowl", "Routes 1 and 2 have a shared approach") are just part of the text around them.
+Some pages use plain paragraphs instead: a number, a dash and a short name ("1 - North
+Face"), or a whole route in one paragraph ("1 – Northeast Slopes (II D6) – These
+slopes...", "5,6,7 - High Trail Cliffs (...) - ..."). A route's name runs up to its rating
+in brackets or the next spaced dash. The stats list
 (Rating, Season, Exposure, Vertical, Approach Elevations, Approach Distance) varies:
 some pages put the rating in the heading and have no Rating line.
 
@@ -13,7 +19,8 @@ heading naming its number, then any text before the first numbered heading (usua
 shared approach).
 
 Route identity: ``<page slug>#<route number>``, e.g. ``toll#1`` or ``mount-mahler#3``,
-the number as written in the heading. A page repeating a number gets "-2", "-3", ...
+the number as written in the heading ("nokhu-crags#1A"). A page repeating a number gets
+"-2", "-3", ...
 """
 
 import re

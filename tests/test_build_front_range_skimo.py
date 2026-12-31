@@ -462,3 +462,32 @@ def test_group_headings_without_routes_of_their_own_give_one_route_per_number(
     assert sisters.startswith("1A, 1B, 1C – Three Sisters\nRating: II D8 – D12\n")
     assert "\n\nShared Approach to 11,400’ below the East Face\n\nAll of the routes" in sisters
     assert "Grand Central Couloir & Nokhouloir" not in sisters
+
+
+def test_shapes_on_a_my_maps_linked_from_several_pages_match_a_route_on_any_of_them(
+    formats_workdir: Path,
+) -> None:
+    report = build(formats_workdir)
+
+    # The Never Summer My Maps is linked from nokhu-crags, mount-mahler and howard-mountain,
+    # and its titles don't name the peak.
+    found = descriptions(formats_workdir)
+    assert found["2 - X Couloirs"].startswith("2 – X Couloirs\nRating: II* D11 – D12\n")
+    assert found["2 - X Couloirs"].endswith("\n\nhttps://www.frontrangeskimo.com/mount-mahler")
+    assert found["1 Lake Agnes Bowl"].startswith("1 – Lake Agnes Bowl\n")
+    assert found["1 - South Face"].startswith("1 - South Face\nRating: III D8\n")
+    assert found["1 - South Face"].endswith("\n\nhttps://www.frontrangeskimo.com/howard-mountain")
+    # "2, 3, 4 – Grand Central Couloir & Nokhouloir": the shape's number picks the route.
+    grand_central = found["2 - Grand Central Couloir"]
+    assert grand_central.startswith("2, 3, 4 – Grand Central Couloir & Nokhouloir\n")
+    assert grand_central.endswith("\n\nhttps://www.frontrangeskimo.com/nokhu-crags")
+    assert found["3 - Nokhouloir"].startswith("2, 3, 4 – Grand Central Couloir & Nokhouloir\n")
+    assert unmatched_route_text(report, "nokhu-crags").keys() == {
+        "nokhu-crags#1A",
+        "nokhu-crags#1B",
+        "nokhu-crags#1C",
+        "nokhu-crags#4",
+    }
+    # A leading number must equal the route's: route 1A-1C are not route 1.
+    assert found["1 - Three Sisters"] == ""
+    assert unmatched_route_text(report, "mount-mahler") == {"mount-mahler#3": "Y Couloirs"}
