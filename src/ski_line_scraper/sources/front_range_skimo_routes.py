@@ -30,6 +30,8 @@ _NUMBERED = re.compile(_NUMS + r"\s*[-–—.:)]*\s*(?P<name>.*[A-Za-z].*)")
 _ROUTE_PREFIXED = re.compile(
     r"(?i:routes?)\s+" + _NUMS + r"\s*[-–—:](?!\d)\s*(?P<name>.*[A-Za-z].*)"
 )
+# A plain paragraph that is just a number and a short name: "1 - East Face and North Chutes".
+_PLAIN_NUMBERED = re.compile(_NUMS + r"\s*[-–—]\s*(?P<name>[A-Z0-9][^.–—]{0,59})")
 _RATING_SUFFIX = re.compile(r"\s*\([^)]*\)\s*$")
 _ELEVATION_SUFFIX = re.compile(r",?\s*[\d,]+\s*['’]?\s*$")
 # Words that say nothing about which peak a name is on.
@@ -141,8 +143,10 @@ def _routes(slug: str, url: str, blocks: list[_Block]) -> list[RouteText]:
 
 def _heading(block: _Block) -> re.Match[str] | None:
     """The numbers and name of a block heading a route or a group of routes, if it does."""
-    if not block.heading:
+    if block.item:
         return None
+    if not block.heading:
+        return _PLAIN_NUMBERED.fullmatch(block.text)
     return _NUMBERED.fullmatch(block.text) or _ROUTE_PREFIXED.fullmatch(block.text)
 
 

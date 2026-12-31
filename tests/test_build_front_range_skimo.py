@@ -361,3 +361,23 @@ def test_bold_headings_with_a_route_prefix_are_routes_but_prose_about_routes_is_
     assert audubon["audubon#1"] == "Crooked Couloir"
     assert audubon["audubon#2"] == "South Face"
     assert not any("shared approach" in name for name in audubon.values())
+
+
+def test_plain_paragraphs_of_just_a_number_and_a_name_are_route_headings(
+    formats_workdir: Path,
+) -> None:
+    report = build(formats_workdir)
+
+    assert unmatched_route_text(report, "radiobeacon") == {
+        "radiobeacon#1": "East Face and North Chutes",
+        "radiobeacon#2": "North Face",
+        "radiobeacon#3": "Northeast Couloir",
+        "radiobeacon#4": "Forest Lake Couloir",
+        "radiobeacon#5": "Double Fall Line Couloir",
+        "radiobeacon#6": "Forest Lake Bowl South",
+    }
+    # Coon Hill's route, on the Clear Creek North My Maps, gets its stats and paragraphs.
+    southeast_face = descriptions(formats_workdir)["1 - Southeast Face"]
+    assert southeast_face.startswith("1 – Southeast Face\nRating: I D5, D8\nSeason: Spring\n")
+    assert "\n\nThe Southeast Face of Coon Hill is one of the most accessible" in southeast_face
+    assert southeast_face.endswith("\n\nhttps://www.frontrangeskimo.com/coon-hill")
