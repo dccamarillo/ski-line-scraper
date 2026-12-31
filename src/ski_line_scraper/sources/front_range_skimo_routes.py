@@ -23,7 +23,7 @@ from difflib import SequenceMatcher
 from html.parser import HTMLParser
 
 _ROUTES_H2 = re.compile(r"\+\s*routes?\b", re.IGNORECASE)
-_NUMS = r"(?P<nums>\d+[a-z]?(?![A-Za-z])(?:\s*(?:,|&|and)\s*\d+[a-z]?(?![A-Za-z]))*)"
+_NUMS = r"(?P<nums>\d+[A-Za-z]?(?![A-Za-z])(?:\s*(?:,|&|and)\s*\d+[A-Za-z]?(?![A-Za-z]))*)"
 _NUMBERED = re.compile(_NUMS + r"\s*[-–—.:)]*\s*(?P<name>.*[A-Za-z].*)")
 # "Route 1 - Apache Couloir", "Routes 2, 3 - South Slopes"; the dash is required, so
 # "Routes 1 and 2 have a shared approach" and "Routes 1-5 have ..." are not routes.
@@ -121,29 +121,30 @@ class _Block:
 
 def _routes(slug: str, url: str, blocks: list[_Block]) -> list[RouteText]:
     preamble: list[_Block] = []
-    groups: list[tuple[set[str], list[_Block]]] = []
-    routes: list[tuple[str, str, list[_Block]]] = []
+    # Route and group headings in page order: their numbers, name and blocks.
+    headed: list[tuple[list[str], str, list[_Block]]] = []
     current = preamble
     for block in blocks:
         m = _heading(block)
         if m is None:
             current.append(block)
             continue
-        numbers = re.findall(r"\d+[a-z]?", m["nums"])
         current = [block]
-        if len(numbers) > 1:
-            groups.append((set(numbers), current))
-        else:
-            routes.append((numbers[0], _NAME_END.split(m["name"], 1)[0].strip(), current))
+        name = _NAME_END.split(m["name"], 1)[0].strip()
+        headed.append((re.findall(r"\d+[A-Za-z]?", m["nums"]), name, current))
+    own_routes = {numbers[0] for numbers, _, _ in headed if len(numbers) == 1}
 
     result = []
     seen: dict[str, int] = {}
-    for number, name, own in routes:
-        parts = [own] + [g for numbers, g in groups if number in numbers] + [preamble]
-        text = "\n\n".join(_format(p) for p in parts if p)
-        seen[number] = seen.get(number, 0) + 1
-        unique = number if seen[number] == 1 else f"{number}-{seen[number]}"
-        result.append(RouteText(slug, url, unique, name, text))
+    for numbers, name, own in headed:
+        # A group heading stands for the routes it numbers that have no heading of their own.
+        mine = numbers if len(numbers) == 1 else [n for n in numbers if n not in own_routes]
+        for number in mine:
+            groups = [g for ns, _, g in headed if len(ns) > 1 and number in ns and g is not own]
+            text = "\n\n".join(_format(p) for p in [own, *groups, preamble] if p)
+            seen[number] = seen.get(number, 0) + 1
+            unique = number if seen[number] == 1 else f"{number}-{seen[number]}"
+            result.append(RouteText(slug, url, unique, name, text))
     return result
 
 

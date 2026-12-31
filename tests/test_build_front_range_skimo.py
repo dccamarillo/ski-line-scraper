@@ -430,3 +430,35 @@ def test_a_single_paragraph_route_has_the_whole_paragraph_then_the_shared_text(
         " Mt Trelease.\n\nDry Gulch and Mount Trelease\nSeason: Winter\n"
     )
     assert boulevard.endswith("\n\nhttps://www.frontrangeskimo.com/dry-gulch")
+
+
+def test_group_headings_without_routes_of_their_own_give_one_route_per_number(
+    formats_workdir: Path,
+) -> None:
+    three_sisters = "mymaps/1sAzEWpZ16VuCI2R7O0w_GRF_9BY/1-three-sisters-58cd6b07"
+    write_test_config(
+        formats_workdir, f'[front-range-skimo.match]\n"{three_sisters}" = "nokhu-crags#1B"\n'
+    )
+
+    report = build(formats_workdir)
+
+    # "Routes 3, 4, 5 - The Autobon Couloirs", "Routes 6, 7 - Mount Audubon East Cirque".
+    assert unmatched_route_text(report, "audubon") == {
+        "audubon#1": "Crooked Couloir",
+        "audubon#2": "South Face",
+        "audubon#3": "The Autobon Couloirs",
+        "audubon#4": "The Autobon Couloirs",
+        "audubon#5": "The Autobon Couloirs",
+        "audubon#6": "Mount Audubon East Cirque",
+        "audubon#7": "Mount Audubon East Cirque",
+    }
+    # "5,6,7 - High Trail Cliffs (The Fingers, The Knuckle, The Choke) – These chutes ..."
+    berthoud = unmatched_route_text(report, BERTHOUD)
+    assert {berthoud[f"{BERTHOUD}#{n}"] for n in (5, 6, 7)} == {"High Trail Cliffs"}
+    # "1A, 1B, 1C – Three Sisters": each gets the group's text, then the shared approach.
+    nokhu = unmatched_route_text(report, "nokhu-crags")
+    assert nokhu["nokhu-crags#1A"] == nokhu["nokhu-crags#1C"] == "Three Sisters"
+    sisters = descriptions(formats_workdir)["1 - Three Sisters"]
+    assert sisters.startswith("1A, 1B, 1C – Three Sisters\nRating: II D8 – D12\n")
+    assert "\n\nShared Approach to 11,400’ below the East Face\n\nAll of the routes" in sisters
+    assert "Grand Central Couloir & Nokhouloir" not in sisters
